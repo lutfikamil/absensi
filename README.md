@@ -1,0 +1,69 @@
+# Lmdigital Absensi — Flutter Tahap 1
+
+Fitur:
+- Login email/password
+- Registrasi pemilik
+- Dashboard
+- Tambah/edit/nonaktifkan karyawan
+- Absen masuk dan pulang
+- Riwayat absensi
+- Data satu usaha saja
+
+## 1. Buat project Flutter
+
+Jika ingin memakai project ini sebagai dasar, ekstrak lalu jalankan:
+
+```bash
+flutter pub get
+```
+
+## 2. Hubungkan Firebase
+
+Install FlutterFire CLI jika belum ada, lalu dari folder project:
+
+```bash
+firebase login
+flutterfire configure
+```
+
+Pilih project Firebase Anda dan platform yang diperlukan. Perintah tersebut akan menghasilkan `lib/firebase_options.dart`.
+
+## 3. Firebase Console
+
+Aktifkan:
+- Authentication > Sign-in method > Email/Password
+- Firestore Database
+
+## 4. Rules
+
+Deploy `firestore.rules` dari Firebase CLI:
+
+```bash
+firebase init firestore
+firebase deploy --only firestore:rules
+```
+
+## 5. Menjalankan
+
+```bash
+flutter run
+```
+
+## Catatan desain akun
+
+Pada tahap ini registrasi pertama membuat akun `owner`.
+
+Karyawan dibuat oleh owner sebagai data karyawan. Untuk tahap berikutnya kita bisa menambahkan mekanisme akun/login karyawan yang lebih ketat (misalnya invitation/Cloud Functions), tanpa menyimpan password karyawan di Firestore.
+
+## Struktur koleksi
+
+users/{uid}
+  nama, email, role, createdAt
+
+karyawan/{id}
+  nama, email, noHp, jabatan, gaji, status, createdAt
+
+absensi/{id}
+  karyawanId, tanggalKey, tanggal, jamMasuk, jamPulang, status, createdAt, updatedAt
+
+`tanggalKey` memakai format YYYY-MM-DD sehingga satu karyawan memiliki satu dokumen absensi per hari.
