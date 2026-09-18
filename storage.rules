@@ -1,0 +1,19 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isOwner() {
+      return request.auth != null
+        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'owner';
+    }
+
+    // Bukti foto hanya dapat ditulis dan dilihat oleh pemilik usaha yang login.
+    match /absensi/{attendanceId}/{fileName} {
+      allow read: if isOwner();
+      allow create, update: if isOwner()
+        && request.resource.size <= 200 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+  }
+}

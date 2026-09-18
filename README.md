@@ -5,7 +5,7 @@ Fitur:
 - Registrasi pemilik
 - Dashboard
 - Tambah/edit/nonaktifkan karyawan
-- Absen masuk dan pulang
+- Absen masuk dan pulang dengan foto kamera dan lokasi GPS
 - Riwayat absensi
 - Data satu usaha saja
 
@@ -33,6 +33,7 @@ Pilih project Firebase Anda dan platform yang diperlukan. Perintah tersebut akan
 Aktifkan:
 - Authentication > Sign-in method > Email/Password
 - Firestore Database
+- Storage (untuk menyimpan foto bukti absensi)
 
 ## 4. Rules
 
@@ -40,7 +41,7 @@ Deploy `firestore.rules` dari Firebase CLI:
 
 ```bash
 firebase init firestore
-firebase deploy --only firestore:rules
+firebase deploy --only firestore:rules,storage
 ```
 
 ## 5. Menjalankan
@@ -65,5 +66,9 @@ karyawan/{id}
 
 absensi/{id}
   karyawanId, tanggalKey, tanggal, jamMasuk, jamPulang, status, createdAt, updatedAt
+  fotoMasukUrl, lokasiMasuk { latitude, longitude, accuracy, recordedAt }
+  fotoPulangUrl, lokasiPulang { latitude, longitude, accuracy, recordedAt }
 
 `tanggalKey` memakai format YYYY-MM-DD sehingga satu karyawan memiliki satu dokumen absensi per hari.
+Foto masuk dan pulang dikompresi otomatis hingga maksimal 200 KB, lalu disimpan
+di Firebase Storage pada `absensi/{id}/`.

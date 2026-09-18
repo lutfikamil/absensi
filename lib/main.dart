@@ -1,7 +1,13 @@
+import 'dart:typed_data';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:image/image.dart' as img;
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -648,79 +654,16 @@ class _KaryawanFormDialogState extends State<KaryawanFormDialog> {
 class AbsensiPage extends StatelessWidget {
   const AbsensiPage({super.key});
 
-  String todayKey() => DateFormat('yyyy-MM-dd').format(DateTime.now());
-
-  Future<void> absenMasuk(BuildContext context,
-      QueryDocumentSnapshot<Map<String, dynamic>> employee) async {
-    final now = DateTime.now();
-    final key = todayKey();
-    final id = '${employee.id}_$key';
-    final ref = FirebaseFirestore.instance.collection('absensi').doc(id);
-
-    final existing = await ref.get();
-    if (existing.exists) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Karyawan sudah absen masuk hari ini.')),
-        );
-      }
-      return;
-    }
-
-    await ref.set({
-      'karyawanId': employee.id,
-      'nama': employee.data()['nama'],
-      'tanggalKey': key,
-      'tanggal': Timestamp.fromDate(DateTime(now.year, now.month, now.day)),
-      'jamMasuk': Timestamp.fromDate(now),
-      'jamPulang': null,
-      'status': 'hadir',
-      'createdAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
-
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${employee.data()['nama']} berhasil absen.')),
-      );
-    }
-  }
-
-  Future<void> absenPulang(BuildContext context,
-      QueryDocumentSnapshot<Map<String, dynamic>> employee) async {
-    final key = todayKey();
-    final id = '${employee.id}_$key';
-    final ref = FirebaseFirestore.instance.collection('absensi').doc(id);
-    final existing = await ref.get();
-
-    if (!existing.exists) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Belum ada absen masuk hari ini.')),
-        );
-      }
-      return;
-    }
-
-    if (existing.data()?['jamPulang'] != null) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Karyawan sudah absen pulang.')),
-        );
-      }
-      return;
-    }
-
-    await ref.update({
-      'jamPulang': Timestamp.now(),
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
-
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${employee.data()['nama']} berhasil pulang.')),
-      );
-    }
+  Future<void> openAbsensiForm(
+    BuildContext context,
+    QueryDocumentSnapshot<Map<String, dynamic>> employee,
+    AttendanceType type,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => AttendanceProofSheet(employee: employee, type: type),
+    );
   }
 
   @override
@@ -753,18 +696,27 @@ class AbsensiPage extends StatelessWidget {
             return Card(
               child: ListTile(
                 title: Text(data['nama'] ?? '-'),
-                subtitle: Text(data['jabatan'] ?? '-'),
+                subtitle: Text('${data['jabatan'] ?? '-'}\nFoto dan lokasi GPS wajib dilampirkan.'),
+                isThreeLine: true,
                 trailing: Wrap(
                   spacing: 4,
                   children: [
                     IconButton(
-                      tooltip: 'Masuk',
-                      onPressed: () => absenMasuk(context, employee),
+                      tooltip: 'Absen masuk',
+                      onPressed: () => openAbsensiForm(
+                        context,
+                        employee,
+                        AttendanceType.masuk,
+                      ),
                       icon: const Icon(Icons.login),
                     ),
                     IconButton(
-                      tooltip: 'Pulang',
-                      onPressed: () => absenPulang(context, employee),
+                      tooltip: 'Absen pulang',
+                      onPressed: () => openAbsensiForm(
+                        context,
+                        employee,
+                        AttendanceType.pulang,
+                      ),
                       icon: const Icon(Icons.logout),
                     ),
                   ],
@@ -774,6 +726,237 @@ class AbsensiPage extends StatelessWidget {
           },
         );
       },
+    );
+  }
+}
+
+enum AttendanceType { masuk, pulang }
+
+class AttendanceProofSheet extends StatefulWidget {
+  final QueryDocumentSnapshot<Map<String, dynamic>> employee;
+  final AttendanceType type;
+
+  const AttendanceProofSheet({
+    super.key,
+    required this.employee,
+    required this.type,
+  });
+
+  @override
+  State<AttendanceProofSheet> createState() => _AttendanceProofSheetState();
+}
+
+class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
+  final ImagePicker _picker = ImagePicker();
+  XFile? _photo;
+  Position? _position;
+  bool _takingPhoto = false;
+  bool _gettingLocation = false;
+  bool _saving = false;
+
+  bool get _isMasuk => widget.type == AttendanceType.masuk;
+  String get _label => _isMasuk ? 'masuk' : 'pulang';
+  String get _todayKey => DateFormat('yyyy-MM-dd').format(DateTime.now());
+
+  void _message(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _takePhoto() async {
+    setState(() => _takingPhoto = true);
+    try {
+      final photo = await _picker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 100,
+        preferredCameraDevice: CameraDevice.front,
+      );
+      if (photo != null && mounted) setState(() => _photo = photo);
+    } catch (_) {
+      if (mounted) _message('Kamera tidak dapat dibuka. Periksa izin kamera.');
+    } finally {
+      if (mounted) setState(() => _takingPhoto = false);
+    }
+  }
+
+  Future<void> _getLocation() async {
+    setState(() => _gettingLocation = true);
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        _message('GPS belum aktif. Aktifkan GPS lalu coba lagi.');
+        return;
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        _message('Izin lokasi ditolak. Izinkan lokasi lalu coba lagi.');
+        return;
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
+      );
+      if (mounted) setState(() => _position = position);
+    } catch (_) {
+      if (mounted) {
+        _message('Lokasi GPS tidak tersedia. Aktifkan GPS dan izinkan lokasi.');
+      }
+    } finally {
+      if (mounted) setState(() => _gettingLocation = false);
+    }
+  }
+
+  Future<Uint8List> _compressPhoto() async {
+    const maxSize = 200 * 1024;
+    final originalBytes = await _photo!.readAsBytes();
+    var photo = img.decodeImage(originalBytes);
+    if (photo == null) {
+      throw StateError('Format foto tidak didukung.');
+    }
+
+    // Turunkan kualitas JPEG terlebih dahulu, lalu perkecil dimensi bila perlu.
+    for (var resizeAttempt = 0; resizeAttempt < 6; resizeAttempt++) {
+      for (var quality = 85; quality >= 20; quality -= 10) {
+        final bytes = Uint8List.fromList(img.encodeJpg(photo, quality: quality));
+        if (bytes.lengthInBytes <= maxSize) return bytes;
+      }
+      photo = img.copyResize(photo, width: (photo.width * 0.7).round());
+    }
+
+    throw StateError('Foto tidak dapat dikompresi hingga 200 KB.');
+  }
+
+  Future<String> _uploadPhoto(String attendanceId) async {
+    final bytes = await _compressPhoto();
+    final ref = FirebaseStorage.instance
+        .ref()
+        .child('absensi/$attendanceId/$_label.jpg');
+    await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
+    return ref.getDownloadURL();
+  }
+
+  Future<void> _submit() async {
+    if (_photo == null || _position == null) {
+      _message('Foto dan lokasi GPS wajib diambil sebelum absen.');
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      final now = DateTime.now();
+      final id = '${widget.employee.id}_$_todayKey';
+      final ref = FirebaseFirestore.instance.collection('absensi').doc(id);
+      final existing = await ref.get();
+
+      if (_isMasuk && existing.exists) {
+        _message('Karyawan sudah absen masuk hari ini.');
+        return;
+      }
+      if (!_isMasuk && !existing.exists) {
+        _message('Belum ada absen masuk hari ini.');
+        return;
+      }
+      if (!_isMasuk && existing.data()?['jamPulang'] != null) {
+        _message('Karyawan sudah absen pulang.');
+        return;
+      }
+
+      final photoUrl = await _uploadPhoto(id);
+      final location = <String, dynamic>{
+        'latitude': _position!.latitude,
+        'longitude': _position!.longitude,
+        'accuracy': _position!.accuracy,
+        'recordedAt': Timestamp.fromDate(now),
+      };
+
+      if (_isMasuk) {
+        await ref.set({
+          'karyawanId': widget.employee.id,
+          'nama': widget.employee.data()['nama'],
+          'tanggalKey': _todayKey,
+          'tanggal': Timestamp.fromDate(DateTime(now.year, now.month, now.day)),
+          'jamMasuk': Timestamp.fromDate(now),
+          'jamPulang': null,
+          'fotoMasukUrl': photoUrl,
+          'lokasiMasuk': location,
+          'status': 'hadir',
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      } else {
+        await ref.update({
+          'jamPulang': Timestamp.fromDate(now),
+          'fotoPulangUrl': photoUrl,
+          'lokasiPulang': location,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${widget.employee.data()['nama']} berhasil absen $_label.')),
+        );
+      }
+    } on FirebaseException catch (_) {
+      if (mounted) _message('Gagal menyimpan absensi. Periksa koneksi dan Firebase Storage.');
+    } catch (_) {
+      if (mounted) _message('Gagal mengirim bukti absensi. Coba lagi.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.viewInsetsOf(context).bottom;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 20, 20, bottom + 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Absen ${_label[0].toUpperCase()}${_label.substring(1)}',
+                style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 4),
+            Text(widget.employee.data()['nama'] ?? '-'),
+            const SizedBox(height: 20),
+            OutlinedButton.icon(
+              onPressed: _takingPhoto || _saving ? null : _takePhoto,
+              icon: _takingPhoto
+                  ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Icon(_photo == null ? Icons.camera_alt_outlined : Icons.check_circle),
+              label: Text(_photo == null ? 'Ambil foto' : 'Foto siap diunggah'),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: _gettingLocation || _saving ? null : _getLocation,
+              icon: _gettingLocation
+                  ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Icon(_position == null ? Icons.my_location_outlined : Icons.check_circle),
+              label: Text(_position == null
+                  ? 'Ambil lokasi GPS'
+                  : '${_position!.latitude.toStringAsFixed(6)}, ${_position!.longitude.toStringAsFixed(6)}'),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Foto dikompresi otomatis hingga maksimal 200 KB. Lokasi GPS dikirim sebagai bukti absensi.',
+            ),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: _saving ? null : _submit,
+              icon: _saving
+                  ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.send),
+              label: Text(_saving ? 'Mengirim...' : 'Kirim absensi'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -805,6 +988,59 @@ class _RiwayatPageState extends State<RiwayatPage> {
       return DateFormat('HH:mm').format(value.toDate());
     }
     return '-';
+  }
+
+  Future<void> showEvidence(Map<String, dynamic> attendance) async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) {
+        Widget evidence(String title, String photoField, String locationField) {
+          final location = attendance[locationField] as Map<String, dynamic>?;
+          final photoUrl = attendance[photoField] as String?;
+          final latitude = location?['latitude'];
+          final longitude = location?['longitude'];
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: Theme.of(context).textTheme.titleSmall),
+                if (photoUrl != null) ...[
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.network(photoUrl, height: 160, fit: BoxFit.cover),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                Text(latitude == null || longitude == null
+                    ? 'Bukti belum tersedia'
+                    : 'GPS: $latitude, $longitude'),
+              ],
+            ),
+          );
+        }
+
+        return AlertDialog(
+          title: Text('Bukti ${attendance['nama'] ?? 'absensi'}'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                evidence('Masuk', 'fotoMasukUrl', 'lokasiMasuk'),
+                evidence('Pulang', 'fotoPulangUrl', 'lokasiPulang'),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Tutup'),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   @override
@@ -851,6 +1087,7 @@ class _RiwayatPageState extends State<RiwayatPage> {
                     margin:
                         const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                     child: ListTile(
+                      onTap: () => showEvidence(d),
                       leading: const CircleAvatar(
                         child: Icon(Icons.person),
                       ),
@@ -858,8 +1095,12 @@ class _RiwayatPageState extends State<RiwayatPage> {
                       subtitle: Text(
                         'Masuk: ${formatTime(d['jamMasuk'])}  •  Pulang: ${formatTime(d['jamPulang'])}',
                       ),
-                      trailing: Chip(
-                        label: Text(d['status'] ?? '-'),
+                      trailing: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Chip(label: Text(d['status'] ?? '-')),
+                          const Text('Bukti', style: TextStyle(fontSize: 11)),
+                        ],
                       ),
                     ),
                   );
