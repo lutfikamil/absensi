@@ -55,14 +55,19 @@ class AuthGate extends StatelessWidget {
         final user = snapshot.data;
         if (user == null) return const LoginPage();
         return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          future: FirebaseFirestore.instance.collection('users').doc(user.uid).get(),
+          future: FirebaseFirestore.instance
+              .collection('users')
+              .doc(user.uid)
+              .get(),
           builder: (context, profile) {
             if (!profile.hasData) {
-              return const Scaffold(body: Center(child: CircularProgressIndicator()));
+              return const Scaffold(
+                  body: Center(child: CircularProgressIndicator()));
             }
             final data = profile.data!.data();
             if (data?['role'] == 'karyawan' && data?['karyawanId'] is String) {
-              return EmployeeHomePage(karyawanId: data!['karyawanId'] as String);
+              return EmployeeHomePage(
+                  karyawanId: data!['karyawanId'] as String);
             }
             return const OwnerHomePage();
           },
@@ -348,17 +353,22 @@ class _RegisterEmployeePageState extends State<RegisterEmployeePage> {
     if (accessCode.text.trim().isEmpty ||
         email.text.trim().isEmpty ||
         password.text.length < 6) {
-      _message('Kode akses, email, dan password minimal 6 karakter wajib diisi.');
+      _message(
+          'Kode akses, email, dan password minimal 6 karakter wajib diisi.');
       return;
     }
     setState(() => loading = true);
     try {
-      final credential = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+      final credential =
+          await FirebaseAuth.instance.createUserWithEmailAndPassword(
         email: email.text.trim().toLowerCase(),
         password: password.text,
       );
       createdUser = credential.user;
-      await FirebaseFirestore.instance.collection('users').doc(credential.user!.uid).set({
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(credential.user!.uid)
+          .set({
         'email': email.text.trim().toLowerCase(),
         'role': 'karyawan',
         'karyawanId': accessCode.text.trim(),
@@ -368,45 +378,68 @@ class _RegisterEmployeePageState extends State<RegisterEmployeePage> {
     } on FirebaseException catch (e) {
       await createdUser?.delete();
       await FirebaseAuth.instance.signOut();
-      _message(e.message ?? 'Aktivasi akun gagal. Pastikan kode akses dan email sesuai data dari owner.');
+      _message(e.message ??
+          'Aktivasi akun gagal. Pastikan kode akses dan email sesuai data dari owner.');
     } finally {
       if (mounted) setState(() => loading = false);
     }
   }
 
   void _message(String text) {
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    }
   }
 
   @override
   void dispose() {
-    accessCode.dispose(); email.dispose(); password.dispose(); super.dispose();
+    accessCode.dispose();
+    email.dispose();
+    password.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Aktivasi akun relawan')),
-    body: Center(child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 430),
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(children: [
-          const Text('Minta kode akses dan gunakan email yang sudah didaftarkan oleh owner.'),
-          const SizedBox(height: 16),
-          TextField(controller: accessCode, decoration: const InputDecoration(labelText: 'Kode akses relawan')),
-          const SizedBox(height: 12),
-          TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email terdaftar')),
-          const SizedBox(height: 12),
-          TextField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'Password minimal 6')),
-          const SizedBox(height: 24),
-          SizedBox(width: double.infinity, child: FilledButton(
-            onPressed: loading ? null : register,
-            child: loading ? const CircularProgressIndicator() : const Text('AKTIVASI AKUN'),
-          )),
-        ]),
-      ),
-    )),
-  );
+        appBar: AppBar(title: const Text('Aktivasi akun relawan')),
+        body: Center(
+            child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 430),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(children: [
+              const Text(
+                  'Minta kode akses dan gunakan email yang sudah didaftarkan oleh owner.'),
+              const SizedBox(height: 16),
+              TextField(
+                  controller: accessCode,
+                  decoration:
+                      const InputDecoration(labelText: 'Kode akses relawan')),
+              const SizedBox(height: 12),
+              TextField(
+                  controller: email,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration:
+                      const InputDecoration(labelText: 'Email terdaftar')),
+              const SizedBox(height: 12),
+              TextField(
+                  controller: password,
+                  obscureText: true,
+                  decoration:
+                      const InputDecoration(labelText: 'Password minimal 6')),
+              const SizedBox(height: 24),
+              SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: loading ? null : register,
+                    child: loading
+                        ? const CircularProgressIndicator()
+                        : const Text('AKTIVASI AKUN'),
+                  )),
+            ]),
+          ),
+        )),
+      );
 }
 
 class EmployeeHomePage extends StatelessWidget {
@@ -426,30 +459,49 @@ class EmployeeHomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Absensi Saya'), actions: [
-      IconButton(tooltip: 'Keluar', onPressed: () => FirebaseAuth.instance.signOut(), icon: const Icon(Icons.logout)),
-    ]),
-    body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collection('karyawan').doc(karyawanId).snapshots(),
-      builder: (context, snapshot) {
-        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-        final employee = snapshot.data!;
-        final data = employee.data();
-        if (!employee.exists || data?['status'] != 'aktif') {
-          return const Center(child: Text('Akun relawan tidak aktif. Hubungi owner.'));
-        }
-        return ListView(padding: const EdgeInsets.all(16), children: [
-          Text('Halo, ${data?['nama'] ?? 'Relawan'}', style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 8),
-          const Text('Ambil foto dan lokasi GPS untuk mengisi absensi mandiri.'),
-          const SizedBox(height: 20),
-          FilledButton.icon(onPressed: () => _open(context, employee, AttendanceType.masuk), icon: const Icon(Icons.login), label: const Text('ABSEN MASUK')),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(onPressed: () => _open(context, employee, AttendanceType.pulang), icon: const Icon(Icons.logout), label: const Text('ABSEN PULANG')),
-        ]);
-      },
-    ),
-  );
+        appBar: AppBar(title: const Text('Absensi Saya'), actions: [
+          IconButton(
+              tooltip: 'Keluar',
+              onPressed: () => FirebaseAuth.instance.signOut(),
+              icon: const Icon(Icons.logout)),
+        ]),
+        body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: FirebaseFirestore.instance
+              .collection('karyawan')
+              .doc(karyawanId)
+              .snapshots(),
+          builder: (context, snapshot) {
+            if (!snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final employee = snapshot.data!;
+            final data = employee.data();
+            if (!employee.exists || data?['status'] != 'aktif') {
+              return const Center(
+                  child: Text('Akun relawan tidak aktif. Hubungi owner.'));
+            }
+            return ListView(padding: const EdgeInsets.all(16), children: [
+              Text('Halo, ${data?['nama'] ?? 'Relawan'}',
+                  style: Theme.of(context).textTheme.headlineSmall),
+              const SizedBox(height: 8),
+              const Text(
+                  'Ambil foto dan lokasi GPS untuk mengisi absensi mandiri.'),
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                  onPressed: () =>
+                      _open(context, employee, AttendanceType.masuk),
+                  icon: const Icon(Icons.login),
+                  label: const Text('ABSEN MASUK')),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                  onPressed: () =>
+                      _open(context, employee, AttendanceType.pulang),
+                  icon: const Icon(Icons.logout),
+                  label: const Text('ABSEN PULANG')),
+            ]);
+          },
+        ),
+      );
 }
 
 class OwnerHomePage extends StatefulWidget {
@@ -713,7 +765,8 @@ class _KaryawanFormDialogState extends State<KaryawanFormDialog> {
   Future<void> save() async {
     if (nama.text.trim().isEmpty || email.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Nama dan email wajib diisi untuk absensi mandiri.')),
+        const SnackBar(
+            content: Text('Nama dan email wajib diisi untuk absensi mandiri.')),
       );
       return;
     }
@@ -1030,10 +1083,12 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
         'recordedAt': Timestamp.fromDate(now),
       };
 
+      final employeeName = widget.employee.data()?['nama'] ?? 'Karyawan';
+
       if (_isMasuk) {
         await ref.set({
           'karyawanId': widget.employee.id,
-          'nama': widget.employee.data()['nama'],
+          'nama': employeeName,
           'tanggalKey': _todayKey,
           'tanggal': Timestamp.fromDate(DateTime(now.year, now.month, now.day)),
           'jamMasuk': Timestamp.fromDate(now),
@@ -1056,9 +1111,7 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
       if (mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(
-                  '${widget.employee.data()['nama']} berhasil absen $_label.')),
+          SnackBar(content: Text('$employeeName berhasil absen $_label.')),
         );
       }
     } on FirebaseException catch (_) {
@@ -1086,7 +1139,7 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
             Text('Absen ${_label[0].toUpperCase()}${_label.substring(1)}',
                 style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 4),
-            Text(widget.employee.data()['nama'] ?? '-'),
+            Text(widget.employee.data()?['nama'] ?? '-'),
             const SizedBox(height: 20),
             OutlinedButton.icon(
               onPressed: _takingPhoto || _saving ? null : _takePhoto,
