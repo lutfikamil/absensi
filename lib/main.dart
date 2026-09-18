@@ -52,8 +52,21 @@ class AuthGate extends StatelessWidget {
             body: Center(child: CircularProgressIndicator()),
           );
         }
-        if (snapshot.data == null) return const LoginPage();
-        return const OwnerHomePage();
+        final user = snapshot.data;
+        if (user == null) return const LoginPage();
+        return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          future: FirebaseFirestore.instance.collection('users').doc(user.uid).get(),
+          builder: (context, profile) {
+            if (!profile.hasData) {
+              return const Scaffold(body: Center(child: CircularProgressIndicator()));
+            }
+            final data = profile.data!.data();
+            if (data?['role'] == 'karyawan' && data?['karyawanId'] is String) {
+              return EmployeeHomePage(karyawanId: data!['karyawanId'] as String);
+            }
+            return const OwnerHomePage();
+          },
+        );
       },
     );
   }
@@ -188,6 +201,17 @@ class _LoginPageState extends State<LoginPage> {
                       },
                       child: const Text('Buat akun pemilik usaha'),
                     ),
+                    TextButton(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const RegisterEmployeePage(),
+                          ),
+                        );
+                      },
+                      child: const Text('Aktivasi akun relawan/karyawan'),
+                    ),
                   ],
                 ),
               ),
@@ -304,6 +328,128 @@ class _RegisterOwnerPageState extends State<RegisterOwnerPage> {
       ),
     );
   }
+}
+
+class RegisterEmployeePage extends StatefulWidget {
+  const RegisterEmployeePage({super.key});
+
+  @override
+  State<RegisterEmployeePage> createState() => _RegisterEmployeePageState();
+}
+
+class _RegisterEmployeePageState extends State<RegisterEmployeePage> {
+  final accessCode = TextEditingController();
+  final email = TextEditingController();
+  final password = TextEditingController();
+  bool loading = false;
+  User? createdUser;
+
+  Future<void> register() async {
+    if (accessCode.text.trim().isEmpty ||
+        email.text.trim().isEmpty ||
+        password.text.length < 6) {
+      _message('Kode akses, email, dan password minimal 6 karakter wajib diisi.');
+      return;
+    }
+    setState(() => loading = true);
+    try {
+      final credential = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+        email: email.text.trim().toLowerCase(),
+        password: password.text,
+      );
+      createdUser = credential.user;
+      await FirebaseFirestore.instance.collection('users').doc(credential.user!.uid).set({
+        'email': email.text.trim().toLowerCase(),
+        'role': 'karyawan',
+        'karyawanId': accessCode.text.trim(),
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      if (mounted) Navigator.pop(context);
+    } on FirebaseException catch (e) {
+      await createdUser?.delete();
+      await FirebaseAuth.instance.signOut();
+      _message(e.message ?? 'Aktivasi akun gagal. Pastikan kode akses dan email sesuai data dari owner.');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  void _message(String text) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  @override
+  void dispose() {
+    accessCode.dispose(); email.dispose(); password.dispose(); super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Aktivasi akun relawan')),
+    body: Center(child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 430),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(children: [
+          const Text('Minta kode akses dan gunakan email yang sudah didaftarkan oleh owner.'),
+          const SizedBox(height: 16),
+          TextField(controller: accessCode, decoration: const InputDecoration(labelText: 'Kode akses relawan')),
+          const SizedBox(height: 12),
+          TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email terdaftar')),
+          const SizedBox(height: 12),
+          TextField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'Password minimal 6')),
+          const SizedBox(height: 24),
+          SizedBox(width: double.infinity, child: FilledButton(
+            onPressed: loading ? null : register,
+            child: loading ? const CircularProgressIndicator() : const Text('AKTIVASI AKUN'),
+          )),
+        ]),
+      ),
+    )),
+  );
+}
+
+class EmployeeHomePage extends StatelessWidget {
+  final String karyawanId;
+  const EmployeeHomePage({super.key, required this.karyawanId});
+
+  Future<void> _open(
+    BuildContext context,
+    DocumentSnapshot<Map<String, dynamic>> employee,
+    AttendanceType type,
+  ) =>
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => AttendanceProofSheet(employee: employee, type: type),
+      );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Absensi Saya'), actions: [
+      IconButton(tooltip: 'Keluar', onPressed: () => FirebaseAuth.instance.signOut(), icon: const Icon(Icons.logout)),
+    ]),
+    body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('karyawan').doc(karyawanId).snapshots(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+        final employee = snapshot.data!;
+        final data = employee.data();
+        if (!employee.exists || data?['status'] != 'aktif') {
+          return const Center(child: Text('Akun relawan tidak aktif. Hubungi owner.'));
+        }
+        return ListView(padding: const EdgeInsets.all(16), children: [
+          Text('Halo, ${data?['nama'] ?? 'Relawan'}', style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 8),
+          const Text('Ambil foto dan lokasi GPS untuk mengisi absensi mandiri.'),
+          const SizedBox(height: 20),
+          FilledButton.icon(onPressed: () => _open(context, employee, AttendanceType.masuk), icon: const Icon(Icons.login), label: const Text('ABSEN MASUK')),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(onPressed: () => _open(context, employee, AttendanceType.pulang), icon: const Icon(Icons.logout), label: const Text('ABSEN PULANG')),
+        ]);
+      },
+    ),
+  );
 }
 
 class OwnerHomePage extends StatefulWidget {
@@ -506,7 +652,8 @@ class KaryawanPage extends StatelessWidget {
                   ),
                   title: Text(data['nama'] ?? '-'),
                   subtitle: Text(
-                      '${data['jabatan'] ?? '-'} • ${aktif ? 'Aktif' : 'Nonaktif'}'),
+                      '${data['jabatan'] ?? '-'} • ${aktif ? 'Aktif' : 'Nonaktif'}\nKode akses: ${d.id}'),
+                  isThreeLine: true,
                   trailing: PopupMenuButton<String>(
                     onSelected: (value) {
                       if (value == 'edit') openForm(context, d);
@@ -564,7 +711,12 @@ class _KaryawanFormDialogState extends State<KaryawanFormDialog> {
   }
 
   Future<void> save() async {
-    if (nama.text.trim().isEmpty) return;
+    if (nama.text.trim().isEmpty || email.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Nama dan email wajib diisi untuk absensi mandiri.')),
+      );
+      return;
+    }
     setState(() => saving = true);
     try {
       final ref = widget.doc?.reference ??
@@ -572,7 +724,7 @@ class _KaryawanFormDialogState extends State<KaryawanFormDialog> {
 
       await ref.set({
         'nama': nama.text.trim(),
-        'email': email.text.trim(),
+        'email': email.text.trim().toLowerCase(),
         'noHp': noHp.text.trim(),
         'jabatan': jabatan.text.trim(),
         'gaji': double.tryParse(gaji.text.replaceAll(',', '.')) ?? 0,
@@ -612,7 +764,8 @@ class _KaryawanFormDialogState extends State<KaryawanFormDialog> {
             ),
             TextField(
               controller: email,
-              decoration: const InputDecoration(labelText: 'Email'),
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(labelText: 'Email *'),
             ),
             TextField(
               controller: noHp,
@@ -656,7 +809,7 @@ class AbsensiPage extends StatelessWidget {
 
   Future<void> openAbsensiForm(
     BuildContext context,
-    QueryDocumentSnapshot<Map<String, dynamic>> employee,
+    DocumentSnapshot<Map<String, dynamic>> employee,
     AttendanceType type,
   ) async {
     await showModalBottomSheet<void>(
@@ -734,7 +887,7 @@ class AbsensiPage extends StatelessWidget {
 enum AttendanceType { masuk, pulang }
 
 class AttendanceProofSheet extends StatefulWidget {
-  final QueryDocumentSnapshot<Map<String, dynamic>> employee;
+  final DocumentSnapshot<Map<String, dynamic>> employee;
   final AttendanceType type;
 
   const AttendanceProofSheet({

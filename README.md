@@ -72,3 +72,12 @@ absensi/{id}
 `tanggalKey` memakai format YYYY-MM-DD sehingga satu karyawan memiliki satu dokumen absensi per hari.
 Foto masuk dan pulang dikompresi otomatis hingga maksimal 200 KB, lalu disimpan
 di Firebase Storage pada `absensi/{id}/`.
+
+## Absensi mandiri relawan/karyawan
+
+1. Owner menambahkan karyawan **aktif** dengan email yang akan dipakai relawan.
+2. Owner membagikan **Kode akses** yang tampil pada daftar karyawan.
+3. Relawan memilih **Aktivasi akun relawan/karyawan** pada halaman login, lalu memasukkan kode akses, email terdaftar, dan password.
+4. Setelah login, relawan hanya melihat halaman **Absensi Saya** untuk absen masuk/pulang miliknya sendiri. Foto kamera dan lokasi GPS tetap wajib.
+
+Rules Firestore dan Storage membatasi relawan pada data karyawan serta berkas foto absensinya sendiri.

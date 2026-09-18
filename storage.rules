@@ -7,11 +7,15 @@ service firebase.storage {
         && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
         && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'owner';
     }
-
-    // Bukti foto hanya dapat ditulis dan dilihat oleh pemilik usaha yang login.
+    function isEmployeeFile(attendanceId) {
+      return request.auth != null
+        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'karyawan'
+        && attendanceId.matches(firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.karyawanId + '_.*');
+    }
     match /absensi/{attendanceId}/{fileName} {
-      allow read: if isOwner();
-      allow create, update: if isOwner()
+      allow read: if isOwner() || isEmployeeFile(attendanceId);
+      allow create, update: if (isOwner() || isEmployeeFile(attendanceId))
         && request.resource.size <= 200 * 1024
         && request.resource.contentType.matches('image/.*');
     }
