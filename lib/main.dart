@@ -696,7 +696,8 @@ class AbsensiPage extends StatelessWidget {
             return Card(
               child: ListTile(
                 title: Text(data['nama'] ?? '-'),
-                subtitle: Text('${data['jabatan'] ?? '-'}\nFoto dan lokasi GPS wajib dilampirkan.'),
+                subtitle: Text(
+                    '${data['jabatan'] ?? '-'}\nFoto dan lokasi GPS wajib dilampirkan.'),
                 isThreeLine: true,
                 trailing: Wrap(
                   spacing: 4,
@@ -759,7 +760,8 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
   String get _todayKey => DateFormat('yyyy-MM-dd').format(DateTime.now());
 
   void _message(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _takePhoto() async {
@@ -812,15 +814,18 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
   Future<Uint8List> _compressPhoto() async {
     const maxSize = 200 * 1024;
     final originalBytes = await _photo!.readAsBytes();
-    var photo = img.decodeImage(originalBytes);
-    if (photo == null) {
+    final decoded = img.decodeImage(originalBytes);
+    if (decoded == null) {
       throw StateError('Format foto tidak didukung.');
     }
+
+    var photo = decoded;
 
     // Turunkan kualitas JPEG terlebih dahulu, lalu perkecil dimensi bila perlu.
     for (var resizeAttempt = 0; resizeAttempt < 6; resizeAttempt++) {
       for (var quality = 85; quality >= 20; quality -= 10) {
-        final bytes = Uint8List.fromList(img.encodeJpg(photo, quality: quality));
+        final bytes =
+            Uint8List.fromList(img.encodeJpg(photo, quality: quality));
         if (bytes.lengthInBytes <= maxSize) return bytes;
       }
       photo = img.copyResize(photo, width: (photo.width * 0.7).round());
@@ -898,11 +903,16 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
       if (mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${widget.employee.data()['nama']} berhasil absen $_label.')),
+          SnackBar(
+              content: Text(
+                  '${widget.employee.data()['nama']} berhasil absen $_label.')),
         );
       }
     } on FirebaseException catch (_) {
-      if (mounted) _message('Gagal menyimpan absensi. Periksa koneksi dan Firebase Storage.');
+      if (mounted) {
+        _message(
+            'Gagal menyimpan absensi. Periksa koneksi dan Firebase Storage.');
+      }
     } catch (_) {
       if (mounted) _message('Gagal mengirim bukti absensi. Coba lagi.');
     } finally {
@@ -928,16 +938,26 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
             OutlinedButton.icon(
               onPressed: _takingPhoto || _saving ? null : _takePhoto,
               icon: _takingPhoto
-                  ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Icon(_photo == null ? Icons.camera_alt_outlined : Icons.check_circle),
+                  ? const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : Icon(_photo == null
+                      ? Icons.camera_alt_outlined
+                      : Icons.check_circle),
               label: Text(_photo == null ? 'Ambil foto' : 'Foto siap diunggah'),
             ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
               onPressed: _gettingLocation || _saving ? null : _getLocation,
               icon: _gettingLocation
-                  ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Icon(_position == null ? Icons.my_location_outlined : Icons.check_circle),
+                  ? const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : Icon(_position == null
+                      ? Icons.my_location_outlined
+                      : Icons.check_circle),
               label: Text(_position == null
                   ? 'Ambil lokasi GPS'
                   : '${_position!.latitude.toStringAsFixed(6)}, ${_position!.longitude.toStringAsFixed(6)}'),
@@ -950,7 +970,10 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
             FilledButton.icon(
               onPressed: _saving ? null : _submit,
               icon: _saving
-                  ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  ? const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.send),
               label: Text(_saving ? 'Mengirim...' : 'Kirim absensi'),
             ),
@@ -1009,7 +1032,8 @@ class _RiwayatPageState extends State<RiwayatPage> {
                   const SizedBox(height: 8),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
-                    child: Image.network(photoUrl, height: 160, fit: BoxFit.cover),
+                    child:
+                        Image.network(photoUrl, height: 160, fit: BoxFit.cover),
                   ),
                 ],
                 const SizedBox(height: 8),
