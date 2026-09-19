@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -1032,12 +1033,15 @@ class AttendanceProofSheet extends StatefulWidget {
 }
 
 class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
+  static const _locationTimeout = Duration(seconds: 20);
+  static const _networkTimeout = Duration(seconds: 25);
   final ImagePicker _picker = ImagePicker();
   XFile? _photo;
   Position? _position;
   bool _takingPhoto = false;
   bool _gettingLocation = false;
   bool _saving = false;
+  String? _savingStep;
 
   bool get _isMasuk => widget.type == AttendanceType.masuk;
   String get _label => _isMasuk ? 'masuk' : 'pulang';
@@ -1053,7 +1057,11 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
     try {
       final photo = await _picker.pickImage(
         source: ImageSource.camera,
-        imageQuality: 100,
+        // Batasi ukuran sedari kamera agar kompresi tidak memblokir UI terlalu
+        // lama pada perangkat relawan dengan foto beresolusi tinggi.
+        maxWidth: 1280,
+        maxHeight: 1280,
+        imageQuality: 75,
         preferredCameraDevice: CameraDevice.front,
       );
       if (photo != null && mounted) setState(() => _photo = photo);
@@ -1084,8 +1092,12 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.high,
         ),
-      );
+      ).timeout(_locationTimeout);
       if (mounted) setState(() => _position = position);
+    } on TimeoutException {
+      if (mounted) {
+        _message('GPS belum mendapatkan lokasi. Coba di area terbuka lalu ulangi.');
+      }
     } catch (_) {
       if (mounted) {
         _message('Lokasi GPS tidak tersedia. Aktifkan GPS dan izinkan lokasi.');
@@ -1123,8 +1135,14 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
     final ref = FirebaseStorage.instance
         .ref()
         .child('absensi/$attendanceId/$_label.jpg');
-    await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
-    return ref.getDownloadURL();
+    await ref
+        .putData(bytes, SettableMetadata(contentType: 'image/jpeg'))
+        .timeout(_networkTimeout);
+    return ref.getDownloadURL().timeout(_networkTimeout);
+  }
+
+  void _setSavingStep(String step) {
+    if (mounted) setState(() => _savingStep = step);
   }
 
   Future<void> _submit() async {
@@ -1133,12 +1151,15 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
       return;
     }
 
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _savingStep = 'Memeriksa absensi hari ini...';
+    });
     try {
       final now = DateTime.now();
       final id = '${widget.employee.id}_$_todayKey';
       final ref = FirebaseFirestore.instance.collection('absensi').doc(id);
-      final existing = await ref.get();
+      final existing = await ref.get().timeout(_networkTimeout);
 
       if (_isMasuk && existing.exists) {
         _message('Karyawan sudah absen masuk hari ini.');
@@ -1153,7 +1174,9 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
         return;
       }
 
+      _setSavingStep('Mengompresi foto...');
       final photoUrl = await _uploadPhoto(id);
+      _setSavingStep('Menyimpan lokasi dan absensi...');
       final location = <String, dynamic>{
         'latitude': _position!.latitude,
         'longitude': _position!.longitude,
@@ -1176,14 +1199,14 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
           'status': 'hadir',
           'createdAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
-        });
+        }).timeout(_networkTimeout);
       } else {
         await ref.update({
           'jamPulang': Timestamp.fromDate(now),
           'fotoPulangUrl': photoUrl,
           'lokasiPulang': location,
           'updatedAt': FieldValue.serverTimestamp(),
-        });
+        }).timeout(_networkTimeout);
       }
 
       if (mounted) {
@@ -1191,6 +1214,10 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('$employeeName berhasil absen $_label.')),
         );
+      }
+    } on TimeoutException {
+      if (mounted) {
+        _message('Proses terlalu lama. Periksa koneksi internet lalu coba lagi.');
       }
     } on FirebaseException catch (_) {
       if (mounted) {
@@ -1200,7 +1227,12 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
     } catch (_) {
       if (mounted) _message('Gagal mengirim bukti absensi. Coba lagi.');
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _savingStep = null;
+        });
+      }
     }
   }
 
@@ -1248,8 +1280,12 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Foto dikompresi otomatis hingga maksimal 200 KB. Lokasi GPS dikirim sebagai bukti absensi.',
+              'Foto diperkecil otomatis hingga maksimal 200 KB. Lokasi GPS dikirim sebagai bukti absensi.',
             ),
+            if (_savingStep != null) ...[
+              const SizedBox(height: 8),
+              Text(_savingStep!, textAlign: TextAlign.center),
+            ],
             const SizedBox(height: 20),
             FilledButton.icon(
               onPressed: _saving ? null : _submit,
