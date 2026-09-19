@@ -1074,9 +1074,9 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
         source: ImageSource.camera,
         // Batasi ukuran sedari kamera agar kompresi tidak memblokir UI terlalu
         // lama pada perangkat relawan dengan foto beresolusi tinggi.
-        maxWidth: 1280,
-        maxHeight: 1280,
-        imageQuality: 75,
+        maxWidth: 600,
+        maxHeight: 800,
+        imageQuality: 50,
         preferredCameraDevice: CameraDevice.front,
       );
       if (photo != null) {
