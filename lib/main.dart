@@ -11,6 +11,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'activation_email.dart';
 import 'firebase_options.dart';
 
 Future<void> main() async {
@@ -53,7 +54,17 @@ class AuthGate extends StatelessWidget {
           );
         }
         final user = snapshot.data;
-        if (user == null) return const LoginPage();
+        if (user == null) {
+          final activationLink = Uri.base.queryParameters;
+          if (activationLink['activationCode'] != null &&
+              activationLink['email'] != null) {
+            return RegisterEmployeePage(
+              initialAccessCode: activationLink['activationCode'],
+              initialEmail: activationLink['email'],
+            );
+          }
+          return const LoginPage();
+        }
         return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
           future: FirebaseFirestore.instance
               .collection('users')
@@ -208,10 +219,15 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     TextButton(
                       onPressed: () {
+                        final activationLink = Uri.base.queryParameters;
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => const RegisterEmployeePage(),
+                            builder: (_) => RegisterEmployeePage(
+                              initialAccessCode:
+                                  activationLink['activationCode'],
+                              initialEmail: activationLink['email'],
+                            ),
                           ),
                         );
                       },
@@ -336,18 +352,32 @@ class _RegisterOwnerPageState extends State<RegisterOwnerPage> {
 }
 
 class RegisterEmployeePage extends StatefulWidget {
-  const RegisterEmployeePage({super.key});
+  final String? initialAccessCode;
+  final String? initialEmail;
+
+  const RegisterEmployeePage({
+    super.key,
+    this.initialAccessCode,
+    this.initialEmail,
+  });
 
   @override
   State<RegisterEmployeePage> createState() => _RegisterEmployeePageState();
 }
 
 class _RegisterEmployeePageState extends State<RegisterEmployeePage> {
-  final accessCode = TextEditingController();
-  final email = TextEditingController();
+  late final TextEditingController accessCode;
+  late final TextEditingController email;
   final password = TextEditingController();
   bool loading = false;
   User? createdUser;
+
+  @override
+  void initState() {
+    super.initState();
+    accessCode = TextEditingController(text: widget.initialAccessCode ?? '');
+    email = TextEditingController(text: widget.initialEmail ?? '');
+  }
 
   Future<void> register() async {
     if (accessCode.text.trim().isEmpty ||
@@ -409,7 +439,7 @@ class _RegisterEmployeePageState extends State<RegisterEmployeePage> {
             padding: const EdgeInsets.all(24),
             child: Column(children: [
               const Text(
-                  'Minta kode akses dan gunakan email yang sudah didaftarkan oleh owner.'),
+                  'Gunakan tautan aktivasi dari owner atau masukkan kode akses dan email yang terdaftar.'),
               const SizedBox(height: 16),
               TextField(
                   controller: accessCode,
@@ -707,12 +737,20 @@ class KaryawanPage extends StatelessWidget {
                       '${data['jabatan'] ?? '-'} • ${aktif ? 'Aktif' : 'Nonaktif'}\nKode akses: ${d.id}'),
                   isThreeLine: true,
                   trailing: PopupMenuButton<String>(
-                    onSelected: (value) {
+                    onSelected: (value) async {
                       if (value == 'edit') openForm(context, d);
                       if (value == 'status') deactivate(context, d);
+                      if (value == 'sendActivation') {
+                        await sendActivationLink(context, d);
+                      }
                     },
                     itemBuilder: (_) => [
                       const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                      if (aktif)
+                        const PopupMenuItem(
+                          value: 'sendActivation',
+                          child: Text('Kirim link aktivasi'),
+                        ),
                       PopupMenuItem(
                         value: 'status',
                         child: Text(aktif ? 'Nonaktifkan' : 'Aktifkan'),
@@ -732,6 +770,30 @@ class KaryawanPage extends StatelessWidget {
       ),
     );
   }
+
+  Future<void> sendActivationLink(
+    BuildContext context,
+    DocumentSnapshot<Map<String, dynamic>> employee,
+  ) async {
+    try {
+      await ActivationEmail.send(employee.reference);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Link aktivasi masuk ke antrean email.')),
+        );
+      }
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_errorMessage(error))),
+        );
+      }
+    }
+  }
+
+  String _errorMessage(Object error) => error is FirebaseException
+      ? error.message ?? 'Link aktivasi gagal dikirim.'
+      : 'Link aktivasi gagal dikirim.';
 }
 
 class KaryawanFormDialog extends StatefulWidget {
@@ -787,11 +849,27 @@ class _KaryawanFormDialogState extends State<KaryawanFormDialog> {
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
 
+      if (widget.doc == null) {
+        await ActivationEmail.send(ref);
+      }
+
       if (mounted) Navigator.pop(context);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(_errorMessage(error)),
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => saving = false);
     }
   }
+
+  String _errorMessage(Object error) => error is FirebaseException
+      ? error.message ?? 'Karyawan atau link aktivasi gagal disimpan.'
+      : 'Karyawan atau link aktivasi gagal disimpan.';
 
   @override
   void dispose() {

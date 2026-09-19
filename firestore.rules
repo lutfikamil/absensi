@@ -44,5 +44,12 @@ service cloud.firestore {
     }
 
     match /settings/{id} { allow read, write: if isOwner(); }
+
+    // Documents here are processed by the Firebase Trigger Email extension.
+    // Only an owner can queue an activation email; the extension uses Admin SDK.
+    match /mail/{id} {
+      allow create: if isOwner();
+      allow read, update, delete: if false;
+    }
   }
 }
