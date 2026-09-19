@@ -7,6 +7,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
@@ -834,6 +835,7 @@ class _KaryawanFormDialogState extends State<KaryawanFormDialog> {
       return;
     }
     setState(() => saving = true);
+    var employeeSaved = false;
     try {
       final ref = widget.doc?.reference ??
           FirebaseFirestore.instance.collection('karyawan').doc();
@@ -849,6 +851,7 @@ class _KaryawanFormDialogState extends State<KaryawanFormDialog> {
             widget.doc?.data()?['createdAt'] ?? FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+      employeeSaved = true;
 
       if (widget.doc == null) {
         await ActivationEmail.send(ref);
@@ -859,18 +862,29 @@ class _KaryawanFormDialogState extends State<KaryawanFormDialog> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(_errorMessage(error)),
+            content: Text(_errorMessage(error, employeeSaved: employeeSaved)),
           ),
         );
+        // Karyawan telah tersimpan walaupun antrean email gagal dibuat. Tutup
+        // dialog agar owner tidak menekan Simpan lagi dan membuat data ganda.
+        if (employeeSaved) Navigator.pop(context);
       }
     } finally {
       if (mounted) setState(() => saving = false);
     }
   }
 
-  String _errorMessage(Object error) => error is FirebaseException
-      ? error.message ?? 'Karyawan atau link aktivasi gagal disimpan.'
-      : 'Karyawan atau link aktivasi gagal disimpan.';
+  String _errorMessage(Object error, {required bool employeeSaved}) {
+    if (error is FirebaseException && error.code == 'permission-denied') {
+      return employeeSaved
+          ? 'Karyawan sudah tersimpan, tetapi antrean link aktivasi ditolak. '
+              'Login sebagai owner lalu deploy Firestore rules.'
+          : 'Izin menyimpan karyawan ditolak. Pastikan Anda login sebagai owner.';
+    }
+    return employeeSaved
+        ? 'Karyawan sudah tersimpan, tetapi link aktivasi gagal diantrikan.'
+        : 'Karyawan atau link aktivasi gagal disimpan.';
+  }
 
   @override
   void dispose() {
@@ -1037,6 +1051,7 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
   static const _networkTimeout = Duration(seconds: 25);
   final ImagePicker _picker = ImagePicker();
   XFile? _photo;
+  Uint8List? _photoBytes;
   Position? _position;
   bool _takingPhoto = false;
   bool _gettingLocation = false;
@@ -1064,7 +1079,15 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
         imageQuality: 75,
         preferredCameraDevice: CameraDevice.front,
       );
-      if (photo != null && mounted) setState(() => _photo = photo);
+      if (photo != null) {
+        final bytes = await photo.readAsBytes();
+        if (mounted) {
+          setState(() {
+            _photo = photo;
+            _photoBytes = bytes;
+          });
+        }
+      }
     } catch (_) {
       if (mounted) _message('Kamera tidak dapat dibuka. Periksa izin kamera.');
     } finally {
@@ -1109,7 +1132,7 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
 
   Future<Uint8List> _compressPhoto() async {
     const maxSize = 200 * 1024;
-    final originalBytes = await _photo!.readAsBytes();
+    final originalBytes = _photoBytes ?? await _photo!.readAsBytes();
     final decoded = img.decodeImage(originalBytes);
     if (decoded == null) {
       throw StateError('Format foto tidak didukung.');
@@ -1263,6 +1286,31 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
                       : Icons.check_circle),
               label: Text(_photo == null ? 'Ambil foto' : 'Foto siap diunggah'),
             ),
+            if (_photoBytes != null) ...[
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Stack(
+                  alignment: Alignment.bottomRight,
+                  children: [
+                    Image.memory(
+                      _photoBytes!,
+                      height: 180,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: FilledButton.icon(
+                        onPressed: _takingPhoto || _saving ? null : _takePhoto,
+                        icon: const Icon(Icons.camera_alt_outlined),
+                        label: const Text('Ganti foto'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 10),
             OutlinedButton.icon(
               onPressed: _gettingLocation || _saving ? null : _getLocation,
@@ -1278,6 +1326,41 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
                   ? 'Ambil lokasi GPS'
                   : '${_position!.latitude.toStringAsFixed(6)}, ${_position!.longitude.toStringAsFixed(6)}'),
             ),
+            if (_position != null) ...[
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  height: 180,
+                  child: GoogleMap(
+                    key: ValueKey(
+                      '${_position!.latitude},${_position!.longitude}',
+                    ),
+                    initialCameraPosition: CameraPosition(
+                      target: LatLng(
+                        _position!.latitude,
+                        _position!.longitude,
+                      ),
+                      zoom: 16,
+                    ),
+                    markers: {
+                      Marker(
+                        markerId: const MarkerId('attendance-location'),
+                        position: LatLng(
+                          _position!.latitude,
+                          _position!.longitude,
+                        ),
+                        infoWindow: const InfoWindow(title: 'Titik absensi'),
+                      ),
+                    },
+                    compassEnabled: false,
+                    mapToolbarEnabled: false,
+                    myLocationButtonEnabled: false,
+                    zoomControlsEnabled: false,
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 8),
             const Text(
               'Foto diperkecil otomatis hingga maksimal 200 KB. Lokasi GPS dikirim sebagai bukti absensi.',
