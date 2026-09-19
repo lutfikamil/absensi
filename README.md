@@ -36,6 +36,9 @@ Aktifkan:
 - Storage (untuk menyimpan foto bukti absensi)
 - Extensions > **Trigger Email** (`firebase/firestore-send-email`) dengan
   koleksi pemicu bernama `mail` dan penyedia SMTP yang akan mengirim email.
+- Google Maps SDK for Android, lalu buat API key yang dibatasi untuk package
+  `com.lmdigital.absensi`. Ganti `YOUR_GOOGLE_MAPS_API_KEY` pada
+  `android/app/src/main/AndroidManifest.xml` agar peta titik absensi tampil.
 
 Pasang ekstensi tersebut sekali untuk project Firebase, lalu isi kredensial SMTP
 sesuai penyedia email yang digunakan:
@@ -46,12 +49,18 @@ firebase ext:install firebase/firestore-send-email --project absensi-a82d8
 
 ## 4. Rules
 
-Deploy `firestore.rules` dari Firebase CLI:
+Deploy rules Firestore dan Storage dari Firebase CLI. Konfigurasi proyek pada
+`firebase.json` sudah menunjuk ke `firestore.rules`, termasuk izin owner untuk
+membuat dokumen antrean `mail` yang dipakai oleh Trigger Email:
 
 ```bash
 firebase init firestore
 firebase deploy --only firestore:rules,storage
 ```
+
+Jika muncul `Missing or insufficient permissions` saat menambah karyawan,
+pastikan perintah deploy di atas sudah selesai pada project yang benar dan akun
+yang dipakai aplikasi memiliki profil `users/{uid}` dengan `role: 'owner'`.
 
 ## 5. Menjalankan
 
