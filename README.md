@@ -34,6 +34,15 @@ Aktifkan:
 - Authentication > Sign-in method > Email/Password
 - Firestore Database
 - Storage (untuk menyimpan foto bukti absensi)
+- Extensions > **Trigger Email** (`firebase/firestore-send-email`) dengan
+  koleksi pemicu bernama `mail` dan penyedia SMTP yang akan mengirim email.
+
+Pasang ekstensi tersebut sekali untuk project Firebase, lalu isi kredensial SMTP
+sesuai penyedia email yang digunakan:
+
+```bash
+firebase ext:install firebase/firestore-send-email --project absensi-a82d8
+```
 
 ## 4. Rules
 
@@ -76,8 +85,15 @@ di Firebase Storage pada `absensi/{id}/`.
 ## Absensi mandiri relawan/karyawan
 
 1. Owner menambahkan karyawan **aktif** dengan email yang akan dipakai relawan.
-2. Owner membagikan **Kode akses** yang tampil pada daftar karyawan.
-3. Relawan memilih **Aktivasi akun relawan/karyawan** pada halaman login, lalu memasukkan kode akses, email terdaftar, dan password.
+2. Saat karyawan baru disimpan, aplikasi mengantrikan **link aktivasi** ke email
+   karyawan. Owner juga dapat memilih **Kirim link aktivasi** dari menu karyawan
+   aktif untuk mengirim ulang.
+3. Relawan membuka link dari email. Kode akses dan email akan terisi otomatis,
+   lalu relawan membuat password minimal 6 karakter.
 4. Setelah login, relawan hanya melihat halaman **Absensi Saya** untuk absen masuk/pulang miliknya sendiri. Foto kamera dan lokasi GPS tetap wajib.
 
 Rules Firestore dan Storage membatasi relawan pada data karyawan serta berkas foto absensinya sendiri.
+
+> Sebelum fitur ini digunakan, pasang dan konfigurasi ekstensi Firebase Trigger
+> Email dengan koleksi `mail`. Ekstensi tersebut yang mengirim dokumen antrean
+> email dari aplikasi ke alamat relawan.
