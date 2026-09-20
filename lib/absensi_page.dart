@@ -1,0 +1,450 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:image/image.dart' as img;
+import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
+
+class AbsensiPage extends StatelessWidget {
+  const AbsensiPage({super.key});
+
+  Future<void> openAbsensiForm(
+    BuildContext context,
+    DocumentSnapshot<Map<String, dynamic>> employee,
+    AttendanceType type,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => AttendanceProofSheet(employee: employee, type: type),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance
+          .collection('karyawan')
+          .where('status', isEqualTo: 'aktif')
+          .orderBy('nama')
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(child: Text('Error: ${snapshot.error}'));
+        }
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final docs = snapshot.data!.docs;
+        if (docs.isEmpty) {
+          return const Center(
+              child: Text('Tambahkan karyawan terlebih dahulu.'));
+        }
+
+        return ListView.builder(
+          padding: const EdgeInsets.all(12),
+          itemCount: docs.length,
+          itemBuilder: (context, i) {
+            final employee = docs[i];
+            final data = employee.data();
+            return Card(
+              child: ListTile(
+                title: Text(data['nama'] ?? '-'),
+                subtitle: Text(
+                    '${data['jabatan'] ?? '-'}\nFoto dan lokasi GPS wajib dilampirkan.'),
+                isThreeLine: true,
+                trailing: Wrap(
+                  spacing: 4,
+                  children: [
+                    IconButton(
+                      tooltip: 'Absen masuk',
+                      onPressed: () => openAbsensiForm(
+                        context,
+                        employee,
+                        AttendanceType.masuk,
+                      ),
+                      icon: const Icon(Icons.login),
+                    ),
+                    IconButton(
+                      tooltip: 'Absen pulang',
+                      onPressed: () => openAbsensiForm(
+                        context,
+                        employee,
+                        AttendanceType.pulang,
+                      ),
+                      icon: const Icon(Icons.logout),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+enum AttendanceType { masuk, pulang }
+
+class AttendanceProofSheet extends StatefulWidget {
+  final DocumentSnapshot<Map<String, dynamic>> employee;
+  final AttendanceType type;
+
+  const AttendanceProofSheet({
+    super.key,
+    required this.employee,
+    required this.type,
+  });
+
+  @override
+  State<AttendanceProofSheet> createState() => _AttendanceProofSheetState();
+}
+
+class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
+  static const _locationTimeout = Duration(seconds: 60);
+  static const _networkTimeout = Duration(seconds: 60);
+  final ImagePicker _picker = ImagePicker();
+  XFile? _photo;
+  Uint8List? _photoBytes;
+  Position? _position;
+  bool _takingPhoto = false;
+  bool _gettingLocation = false;
+  bool _saving = false;
+  String? _savingStep;
+
+  bool get _isMasuk => widget.type == AttendanceType.masuk;
+  String get _label => _isMasuk ? 'masuk' : 'pulang';
+  String get _todayKey => DateFormat('yyyy-MM-dd').format(DateTime.now());
+
+  void _message(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _takePhoto() async {
+    setState(() => _takingPhoto = true);
+    try {
+      final photo = await _picker.pickImage(
+        source: ImageSource.camera,
+        // Ukuran dan kualitas yang lebih ringan agar foto cepat diupload
+        // tanpa membuat proses absensi terlalu lama di jaringan lambat.
+        maxWidth: 300,
+        maxHeight: 800,
+        imageQuality: 35,
+        preferredCameraDevice: CameraDevice.front,
+      );
+      if (photo != null) {
+        final bytes = await photo.readAsBytes();
+        if (mounted) {
+          setState(() {
+            _photo = photo;
+            _photoBytes = bytes;
+          });
+        }
+      }
+    } catch (_) {
+      if (mounted) _message('Kamera tidak dapat dibuka. Periksa izin kamera.');
+    } finally {
+      if (mounted) setState(() => _takingPhoto = false);
+    }
+  }
+
+  Future<void> _getLocation() async {
+    setState(() => _gettingLocation = true);
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        _message('GPS belum aktif. Aktifkan GPS lalu coba lagi.');
+        return;
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        _message('Izin lokasi ditolak. Izinkan lokasi lalu coba lagi.');
+        return;
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
+      ).timeout(_locationTimeout);
+      if (mounted) setState(() => _position = position);
+    } on TimeoutException {
+      if (mounted) {
+        _message(
+            'GPS belum mendapatkan lokasi. Coba di area terbuka lalu ulangi.');
+      }
+    } catch (_) {
+      if (mounted) {
+        _message('Lokasi GPS tidak tersedia. Aktifkan GPS dan izinkan lokasi.');
+      }
+    } finally {
+      if (mounted) setState(() => _gettingLocation = false);
+    }
+  }
+
+  Future<Uint8List> _compressPhoto() async {
+    const maxSize = 150 * 1024;
+    final originalBytes = _photoBytes ?? await _photo!.readAsBytes();
+    final decoded = img.decodeImage(originalBytes);
+    if (decoded == null) {
+      throw StateError('Format foto tidak didukung.');
+    }
+
+    var photo = decoded;
+
+    // Kompresi bertahap agar foto tetap terbaca dan upload lebih cepat.
+    for (var resizeAttempt = 0; resizeAttempt < 6; resizeAttempt++) {
+      for (var quality = 80; quality >= 20; quality -= 10) {
+        final bytes =
+            Uint8List.fromList(img.encodeJpg(photo, quality: quality));
+        if (bytes.lengthInBytes <= maxSize) return bytes;
+      }
+      photo = img.copyResize(photo, width: (photo.width * 0.75).round());
+    }
+
+    throw StateError('Foto tidak dapat dikompresi hingga 150 KB.');
+  }
+
+  Future<String> _uploadPhoto(String attendanceId) async {
+    final bytes = await _compressPhoto();
+    final ref = FirebaseStorage.instance
+        .ref()
+        .child('absensi/$attendanceId/$_label.jpg');
+    await ref
+        .putData(bytes, SettableMetadata(contentType: 'image/jpeg'))
+        .timeout(_networkTimeout);
+    return ref.getDownloadURL().timeout(_networkTimeout);
+  }
+
+  void _setSavingStep(String step) {
+    if (mounted) setState(() => _savingStep = step);
+  }
+
+  Future<void> _submit() async {
+    if (_photo == null || _position == null) {
+      _message('Foto dan lokasi GPS wajib diambil sebelum absen.');
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _savingStep = 'Memeriksa absensi hari ini...';
+    });
+    try {
+      final now = DateTime.now();
+      final id = '${widget.employee.id}_$_todayKey';
+      final ref = FirebaseFirestore.instance.collection('absensi').doc(id);
+      final existing = await ref.get().timeout(_networkTimeout);
+
+      if (_isMasuk && existing.exists) {
+        _message('Karyawan sudah absen masuk hari ini.');
+        return;
+      }
+      if (!_isMasuk && !existing.exists) {
+        _message('Belum ada absen masuk hari ini.');
+        return;
+      }
+      if (!_isMasuk && existing.data()?['jamPulang'] != null) {
+        _message('Karyawan sudah absen pulang.');
+        return;
+      }
+
+      _setSavingStep('Mengompresi foto...');
+      final photoUrl = await _uploadPhoto(id);
+      _setSavingStep('Menyimpan lokasi dan absensi...');
+      final location = <String, dynamic>{
+        'latitude': _position!.latitude,
+        'longitude': _position!.longitude,
+        'accuracy': _position!.accuracy,
+        'recordedAt': Timestamp.fromDate(now),
+      };
+
+      final employeeName = widget.employee.data()?['nama'] ?? 'Karyawan';
+
+      if (_isMasuk) {
+        await ref.set({
+          'karyawanId': widget.employee.id,
+          'nama': employeeName,
+          'tanggalKey': _todayKey,
+          'tanggal': Timestamp.fromDate(DateTime(now.year, now.month, now.day)),
+          'jamMasuk': Timestamp.fromDate(now),
+          'jamPulang': null,
+          'fotoMasukUrl': photoUrl,
+          'lokasiMasuk': location,
+          'status': 'hadir',
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        }).timeout(_networkTimeout);
+      } else {
+        await ref.update({
+          'jamPulang': Timestamp.fromDate(now),
+          'fotoPulangUrl': photoUrl,
+          'lokasiPulang': location,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }).timeout(_networkTimeout);
+      }
+
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$employeeName berhasil absen $_label.')),
+        );
+      }
+    } on TimeoutException {
+      if (mounted) {
+        _message(
+            'Proses terlalu lama. Periksa koneksi internet lalu coba lagi.');
+      }
+    } on FirebaseException catch (_) {
+      if (mounted) {
+        _message(
+            'Gagal menyimpan absensi. Periksa koneksi dan Firebase Storage.');
+      }
+    } catch (_) {
+      if (mounted) _message('Gagal mengirim bukti absensi. Coba lagi.');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _savingStep = null;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.viewInsetsOf(context).bottom;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 20, 20, bottom + 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Absen ${_label[0].toUpperCase()}${_label.substring(1)}',
+                style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 4),
+            Text(widget.employee.data()?['nama'] ?? '-'),
+            const SizedBox(height: 20),
+            OutlinedButton.icon(
+              onPressed: _takingPhoto || _saving ? null : _takePhoto,
+              icon: _takingPhoto
+                  ? const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : Icon(_photo == null
+                      ? Icons.camera_alt_outlined
+                      : Icons.check_circle),
+              label: Text(_photo == null ? 'Ambil foto' : 'Foto siap diunggah'),
+            ),
+            if (_photoBytes != null) ...[
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Stack(
+                  alignment: Alignment.bottomRight,
+                  children: [
+                    Image.memory(
+                      _photoBytes!,
+                      height: 180,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: FilledButton.icon(
+                        onPressed: _takingPhoto || _saving ? null : _takePhoto,
+                        icon: const Icon(Icons.camera_alt_outlined),
+                        label: const Text('Ganti foto'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: _gettingLocation || _saving ? null : _getLocation,
+              icon: _gettingLocation
+                  ? const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : Icon(_position == null
+                      ? Icons.my_location_outlined
+                      : Icons.check_circle),
+              label: Text(_position == null
+                  ? 'Ambil lokasi GPS'
+                  : '${_position!.latitude.toStringAsFixed(6)}, ${_position!.longitude.toStringAsFixed(6)}'),
+            ),
+            if (_position != null) ...[
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  height: 180,
+                  child: GoogleMap(
+                    key: ValueKey(
+                      '${_position!.latitude},${_position!.longitude}',
+                    ),
+                    initialCameraPosition: CameraPosition(
+                      target: LatLng(
+                        _position!.latitude,
+                        _position!.longitude,
+                      ),
+                      zoom: 16,
+                    ),
+                    markers: {
+                      Marker(
+                        markerId: const MarkerId('attendance-location'),
+                        position: LatLng(
+                          _position!.latitude,
+                          _position!.longitude,
+                        ),
+                        infoWindow: const InfoWindow(title: 'Titik absensi'),
+                      ),
+                    },
+                    compassEnabled: false,
+                    mapToolbarEnabled: false,
+                    myLocationButtonEnabled: false,
+                    zoomControlsEnabled: false,
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            const Text(
+              'Foto diperkecil otomatis hingga maksimal 200 KB. Lokasi GPS dikirim sebagai bukti absensi.',
+            ),
+            if (_savingStep != null) ...[
+              const SizedBox(height: 8),
+              Text(_savingStep!, textAlign: TextAlign.center),
+            ],
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: _saving ? null : _submit,
+              icon: _saving
+                  ? const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.send),
+              label: Text(_saving ? 'Mengirim...' : 'Kirim absensi'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
