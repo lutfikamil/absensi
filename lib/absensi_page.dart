@@ -216,8 +216,8 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
   }
 
  Future<String> _uploadPhoto(String attendanceId) async {
-  const cloudName = 'ISI_CLOUD_NAME';
-  const uploadPreset = 'ISI_UPLOAD_PRESET';
+  const cloudName = 'xcyf8oxc';
+  const uploadPreset = 'Absensi-mbg';
 
   final bytes = await _compressPhoto();
 
