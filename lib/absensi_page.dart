@@ -1,11 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
@@ -214,16 +215,54 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
     throw StateError('Foto tidak dapat dikompresi hingga 150 KB.');
   }
 
-  Future<String> _uploadPhoto(String attendanceId) async {
-    final bytes = await _compressPhoto();
-    final ref = FirebaseStorage.instance
-        .ref()
-        .child('absensi/$attendanceId/$_label.jpg');
-    await ref
-        .putData(bytes, SettableMetadata(contentType: 'image/jpeg'))
-        .timeout(_networkTimeout);
-    return ref.getDownloadURL().timeout(_networkTimeout);
+ Future<String> _uploadPhoto(String attendanceId) async {
+  const cloudName = 'ISI_CLOUD_NAME';
+  const uploadPreset = 'ISI_UPLOAD_PRESET';
+
+  final bytes = await _compressPhoto();
+
+  final uri = Uri.parse(
+    'https://api.cloudinary.com/v1_1/$cloudName/image/upload',
+  );
+
+  final request = http.MultipartRequest('POST', uri);
+
+  request.fields['upload_preset'] = uploadPreset;
+
+  // Folder foto absensi
+  request.fields['folder'] = 'absensi/$attendanceId';
+
+  // Nama file
+  request.fields['public_id'] = _label;
+
+  request.files.add(
+    http.MultipartFile.fromBytes(
+      'file',
+      bytes,
+      filename: '$_label.jpg',
+    ),
+  );
+
+  final streamedResponse = await request.send().timeout(_networkTimeout);
+
+  final response = await http.Response.fromStream(streamedResponse);
+
+  if (response.statusCode < 200 || response.statusCode >= 300) {
+    throw StateError(
+      'Upload foto gagal (${response.statusCode}): ${response.body}',
+    );
   }
+
+  final data = jsonDecode(response.body) as Map<String, dynamic>;
+
+  final secureUrl = data['secure_url'];
+
+  if (secureUrl == null || secureUrl is! String || secureUrl.isEmpty) {
+    throw StateError('Cloudinary tidak mengembalikan URL foto.');
+  }
+
+  return secureUrl;
+}
 
   void _setSavingStep(String step) {
     if (mounted) setState(() => _savingStep = step);
@@ -302,15 +341,23 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
     } on TimeoutException {
       if (mounted) {
         _message(
-            'Proses terlalu lama. Periksa koneksi internet lalu coba lagi.');
+          'Proses terlalu lama. Periksa koneksi internet lalu coba lagi.',
+        );
       }
     } on FirebaseException catch (_) {
       if (mounted) {
         _message(
-            'Gagal menyimpan absensi. Periksa koneksi dan Firebase Storage.');
+          'Gagal menyimpan data absensi. Periksa koneksi dan Firestore.',
+        );
+      }
+    } on StateError catch (e) {
+      if (mounted) {
+        _message(e.message);
       }
     } catch (_) {
-      if (mounted) _message('Gagal mengirim bukti absensi. Coba lagi.');
+      if (mounted) {
+        _message('Gagal mengirim bukti absensi. Coba lagi.');
+      }
     } finally {
       if (mounted) {
         setState(() {
