@@ -1,46 +1,119 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:emailjs/emailjs.dart' as emailjs;
 import 'package:firebase_core/firebase_core.dart';
 
-/// Adds an activation email to the queue processed by Firebase's
-/// Trigger Email extension.
 class ActivationEmail {
+  // ============================================================
+  // EMAILJS CONFIGURATION
+  // Ganti dengan data dari akun EmailJS Anda.
+  // ============================================================
+
+  static const String serviceId = 'ISI_SERVICE_ID';
+  static const String templateId = 'ISI_TEMPLATE_ID';
+  static const String publicKey = 'ISI_PUBLIC_KEY';
+
+  // ============================================================
+
   static Future<void> send(
     DocumentReference<Map<String, dynamic>> employee,
   ) async {
-    final data = (await employee.get()).data();
+    // Ambil data karyawan dari Firestore.
+    final snapshot = await employee.get();
+    final data = snapshot.data();
+
     if (data == null) {
-      throw StateError('Data karyawan tidak ditemukan.');
+      throw StateError(
+        'Data karyawan tidak ditemukan.',
+      );
     }
 
-    final email = (data['email'] as String? ?? '').trim().toLowerCase();
+    // ------------------------------------------------------------
+    // EMAIL
+    // ------------------------------------------------------------
+
+    final email =
+        (data['email'] as String? ?? '')
+            .trim()
+            .toLowerCase();
+
     if (email.isEmpty) {
-      throw StateError('Email karyawan belum diisi.');
+      throw StateError(
+        'Email karyawan belum diisi.',
+      );
     }
 
-    final projectId = Firebase.app().options.projectId;
-    final activationUrl = Uri.https('$projectId.web.app', '/', {
-      'activationCode': employee.id,
-      'email': email,
-    });
-    final name = (data['nama'] as String? ?? 'Relawan').trim();
+    // ------------------------------------------------------------
+    // NAMA
+    // ------------------------------------------------------------
 
-    await FirebaseFirestore.instance.collection('mail').add({
-      'to': [email],
-      'message': {
-        'subject': 'Aktivasi akun Absensi Relawan',
-        'text': '''Halo $name,
+    final name =
+        (data['nama'] as String? ?? 'Karyawan')
+            .trim();
 
-Silakan aktivasi akun Absensi Relawan melalui tautan berikut:
-$activationUrl
+    // ------------------------------------------------------------
+    // LINK AKTIVASI
+    // ------------------------------------------------------------
 
-Tautan ini memakai email Anda dan kode akses yang sudah terisi. Buat password minimal 6 karakter untuk menyelesaikan aktivasi.
-''',
-        'html': '''<p>Halo $name,</p>
-<p>Silakan <a href="$activationUrl">aktivasi akun Absensi Relawan</a>.</p>
-<p>Tautan ini memakai email Anda dan kode akses yang sudah terisi. Buat password minimal 6 karakter untuk menyelesaikan aktivasi.</p>''',
+    final projectId =
+        Firebase.app().options.projectId;
+
+    if (projectId.isEmpty) {
+      throw StateError(
+        'Firebase project ID tidak ditemukan.',
+      );
+    }
+
+    final activationUrl = Uri.https(
+      '$projectId.web.app',
+      '/',
+      {
+        'activationCode': employee.id,
+        'email': email,
       },
-      'employeeId': employee.id,
-      'createdAt': FieldValue.serverTimestamp(),
-    });
+    ).toString();
+
+    // ------------------------------------------------------------
+    // KIRIM EMAIL MELALUI EMAILJS
+    // ------------------------------------------------------------
+
+    try {
+      final response = await emailjs.send(
+        serviceId,
+        templateId,
+        {
+          // Nama variabel ini HARUS sama dengan
+          // variable yang digunakan di EmailJS Template.
+
+          'to_email': email,
+          'to_name': name,
+          'activation_url': activationUrl,
+          'activation_code': employee.id,
+          'project_name': 'Absensi Relawan',
+        },
+        const emailjs.Options(
+          publicKey: publicKey,
+        ),
+      );
+
+      print(
+        'EmailJS berhasil mengirim email: $response',
+      );
+    } catch (error) {
+      print(
+        'EmailJS gagal mengirim email: $error',
+      );
+
+      if (error is emailjs.EmailJSResponseStatus) {
+        throw StateError(
+          'Email gagal dikirim.\n'
+          'Status: ${error.status}\n'
+          'Pesan: ${error.text}',
+        );
+      }
+
+      throw StateError(
+        'Email gagal dikirim: $error',
+      );
+    }
   }
 }
