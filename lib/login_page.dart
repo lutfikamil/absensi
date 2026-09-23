@@ -82,7 +82,7 @@ class _LoginPageState extends State<LoginPage> {
                     Text('Absensi Relawan',
                         style: Theme.of(context).textTheme.headlineMedium),
                     const SizedBox(height: 6),
-                    const Text('Manajemen usaha'),
+                    const Text('Manajemen Relawan'),
                     const SizedBox(height: 24),
                     TextField(
                       controller: email,

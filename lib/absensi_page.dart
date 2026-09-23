@@ -59,28 +59,68 @@ class AbsensiPage extends StatelessWidget {
                 subtitle: Text(
                     '${data['jabatan'] ?? '-'}\nFoto dan lokasi GPS wajib dilampirkan.'),
                 isThreeLine: true,
-                trailing: Wrap(
-                  spacing: 4,
-                  children: [
-                    IconButton(
-                      tooltip: 'Absen masuk',
-                      onPressed: () => openAbsensiForm(
-                        context,
-                        employee,
-                        AttendanceType.masuk,
-                      ),
-                      icon: const Icon(Icons.login),
-                    ),
-                    IconButton(
-                      tooltip: 'Absen pulang',
-                      onPressed: () => openAbsensiForm(
-                        context,
-                        employee,
-                        AttendanceType.pulang,
-                      ),
-                      icon: const Icon(Icons.logout),
-                    ),
-                  ],
+                trailing: FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                  future: FirebaseFirestore.instance
+                      .collection('absensi')
+                      .doc(
+                          '${employee.id}_${DateFormat('yyyy-MM-dd').format(DateTime.now())}')
+                      .get(),
+                  builder: (context, snap) {
+                    // While loading, show small placeholders
+                    if (snap.connectionState == ConnectionState.waiting) {
+                      return Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: const [
+                          SizedBox(
+                            width: 36,
+                            height: 36,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                          SizedBox(width: 8),
+                          SizedBox(
+                            width: 36,
+                            height: 36,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ],
+                      );
+                    }
+
+                    final doc = snap.data;
+                    final already = doc?.exists ?? false;
+                    final jamPulangSet = doc?.data()?['jamPulang'] != null;
+
+                    final canMasuk = !already;
+                    final canPulang = already && !jamPulangSet;
+
+                    return Wrap(
+                      spacing: 4,
+                      children: [
+                        IconButton(
+                          tooltip: 'Absen masuk',
+                          onPressed: canMasuk
+                              ? () => openAbsensiForm(
+                                  context, employee, AttendanceType.masuk)
+                              : null,
+                          icon: Icon(
+                            Icons.login,
+                            color: canMasuk ? Colors.blue : Colors.grey,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Absen pulang',
+                          onPressed: canPulang
+                              ? () => openAbsensiForm(
+                                  context, employee, AttendanceType.pulang)
+                              : null,
+                          icon: Icon(
+                            Icons.logout,
+                            color: canPulang ? Colors.blue : Colors.grey,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             );

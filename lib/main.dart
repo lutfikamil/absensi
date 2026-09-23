@@ -9,6 +9,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'firebase_options.dart';
 import 'login_page.dart';
 import 'register_page.dart';
+import 'home_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -75,6 +76,9 @@ class AuthGate extends StatelessWidget {
             if (data?['role'] == 'karyawan' && data?['karyawanId'] is String) {
               return EmployeeHomePage(
                   karyawanId: data!['karyawanId'] as String);
+            }
+            if (data?['role'] == 'staff') {
+              return const StaffHomePage();
             }
             return const OwnerHomePage();
           },

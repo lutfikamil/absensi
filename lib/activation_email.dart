@@ -1,6 +1,8 @@
+import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:emailjs/emailjs.dart' as emailjs;
 import 'package:firebase_core/firebase_core.dart';
+import 'package:http/http.dart' as http;
 
 class ActivationEmail {
   // ============================================================
@@ -8,9 +10,11 @@ class ActivationEmail {
   // Ganti dengan data dari akun EmailJS Anda.
   // ============================================================
 
-  static const String serviceId = 'service_pohe0tu';
-  static const String templateId = 'template_mj77s2g';
-  static const String publicKey = 'f56hNpzcmtjb37XFL';
+  // Default config (can be overridden by Firestore `settings/emailjs` document)
+  static const String _defaultServiceId = 'service_pohe0tu';
+  static const String _defaultTemplateId = 'template_mj77s2g';
+  static const String _defaultUserId = 'f56hNpzcmtjb37XFL';
+  static const String _defaultAccessToken = '';
 
   // ============================================================
 
@@ -31,10 +35,7 @@ class ActivationEmail {
     // EMAIL
     // ------------------------------------------------------------
 
-    final email =
-        (data['email'] as String? ?? '')
-            .trim()
-            .toLowerCase();
+    final email = (data['email'] as String? ?? '').trim().toLowerCase();
 
     if (email.isEmpty) {
       throw StateError(
@@ -46,16 +47,13 @@ class ActivationEmail {
     // NAMA
     // ------------------------------------------------------------
 
-    final name =
-        (data['nama'] as String? ?? 'Karyawan')
-            .trim();
+    final name = (data['nama'] as String? ?? 'Karyawan').trim();
 
     // ------------------------------------------------------------
     // LINK AKTIVASI
     // ------------------------------------------------------------
 
-    final projectId =
-        Firebase.app().options.projectId;
+    final projectId = Firebase.app().options.projectId;
 
     if (projectId.isEmpty) {
       throw StateError(
@@ -73,47 +71,54 @@ class ActivationEmail {
     ).toString();
 
     // ------------------------------------------------------------
-    // KIRIM EMAIL MELALUI EMAILJS
+    // KIRIM EMAIL MELALUI EmailJS REST API (lebih jelas pada error)
+    // Config bisa diambil dari dokumen `settings/emailjs` di Firestore.
     // ------------------------------------------------------------
 
-    try {
-      final response = await emailjs.send(
-        serviceId,
-        templateId,
-        {
-          // Nama variabel ini HARUS sama dengan
-          // variable yang digunakan di EmailJS Template.
+    // Baca konfigurasi EmailJS dari Firestore (jika ada), fallback ke default.
+    final settingsRef = FirebaseFirestore.instance.doc('settings/emailjs');
+    final settingsSnap = await settingsRef.get();
+    final settings = settingsSnap.data() ?? <String, dynamic>{};
 
-          'to_email': email,
+    final serviceId = settings['service_id'] as String? ?? _defaultServiceId;
+    final templateId = settings['template_id'] as String? ?? _defaultTemplateId;
+    final userId = settings['user_id'] as String? ?? _defaultUserId;
+    final accessToken =
+        settings['accessToken'] as String? ?? _defaultAccessToken;
+
+    try {
+      final uri = Uri.parse('https://api.emailjs.com/api/v1.0/email/send');
+      final body = {
+        'service_id': serviceId,
+        'template_id': templateId,
+        'user_id': userId,
+        if (accessToken.isNotEmpty) 'accessToken': accessToken,
+        'template_params': {
+          // Nama variabel ini HARUS sama dengan variable di EmailJS Template.
+          'email': email,
           'to_name': name,
+          'name': 'Absensi Relawan',
+          'project_name': 'Absensi Relawan',
           'activation_url': activationUrl,
           'activation_code': employee.id,
-          'project_name': 'Absensi Relawan',
         },
-        const emailjs.Options(
-          publicKey: publicKey,
-        ),
+      };
+
+      final resp = await http.post(
+        uri,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode(body),
       );
 
-      print(
-        'EmailJS berhasil mengirim email: $response',
-      );
-    } catch (error) {
-      print(
-        'EmailJS gagal mengirim email: $error',
-      );
-
-      if (error is emailjs.EmailJSResponseStatus) {
+      if (resp.statusCode < 200 || resp.statusCode >= 300) {
         throw StateError(
-          'Email gagal dikirim.\n'
-          'Status: ${error.status}\n'
-          'Pesan: ${error.text}',
+          'EmailJS gagal mengirim email (${resp.statusCode}): ${resp.body}',
         );
       }
 
-      throw StateError(
-        'Email gagal dikirim: $error',
-      );
+      return;
+    } catch (error) {
+      throw StateError('Email gagal dikirim: $error');
     }
   }
 }

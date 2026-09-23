@@ -1,8 +1,74 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:lmdigital_absensi/absensi_page.dart';
+import 'package:lmdigital_absensi/laporan_page.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  initializeDateFormatting('id_ID');
   test('attendance type distinguishes check-in and check-out', () {
     expect(AttendanceType.masuk, isNot(AttendanceType.pulang));
+  });
+
+  test('laporan export builds global and detail headers with counts', () {
+    final report = buildLaporanReport(
+      employees: [
+        {'id': 'emp-1', 'nama': 'Ayu', 'jabatan': 'HR'},
+        {'id': 'emp-2', 'nama': 'Budi', 'jabatan': 'IT'},
+      ],
+      attendance: [
+        {
+          'karyawanId': 'emp-1',
+          'nama': 'Ayu',
+          'status': 'hadir',
+          'tanggal': Timestamp.fromDate(DateTime(2026, 9, 1)),
+          'jamMasuk': Timestamp.fromDate(DateTime(2026, 9, 1, 8, 0)),
+          'jamPulang': Timestamp.fromDate(DateTime(2026, 9, 1, 17, 0)),
+          'lokasiMasuk': {'latitude': -6.2, 'longitude': 106.8},
+        },
+        {
+          'karyawanId': 'emp-1',
+          'nama': 'Ayu',
+          'status': 'absen',
+          'tanggal': Timestamp.fromDate(DateTime(2026, 9, 2)),
+          'jamMasuk': null,
+          'jamPulang': null,
+          'lokasiMasuk': null,
+        },
+        {
+          'karyawanId': 'emp-2',
+          'nama': 'Budi',
+          'status': 'hadir',
+          'tanggal': Timestamp.fromDate(DateTime(2026, 9, 3)),
+          'jamMasuk': Timestamp.fromDate(DateTime(2026, 9, 3, 9, 0)),
+          'jamPulang': Timestamp.fromDate(DateTime(2026, 9, 3, 18, 0)),
+          'lokasiMasuk': {'latitude': -6.3, 'longitude': 106.9},
+        },
+      ],
+    );
+
+    expect(report['globalHeaders'], [
+      'No',
+      'Nama',
+      'Devisi',
+      'Hadir',
+      'Absen',
+      'Jumlah Hadir',
+      'Jumlah Absen',
+    ]);
+    expect(report['detailHeaders'], [
+      'No',
+      'Nama',
+      'Devisi',
+      'Hari Tanggal',
+      'Jam Masuk',
+      'Jam Keluar',
+      'Lokasi',
+    ]);
+    expect(report['globalRows'][0], [1, 'Ayu', 'HR', 1, 1, 1, 1]);
+    expect(report['detailRows'][0][0], 1);
+    expect(report['detailRows'][0][1], 'Budi');
+    expect(report['detailRows'][0][2], 'IT');
   });
 }

@@ -129,7 +129,7 @@ class _RiwayatPageState extends State<RiwayatPage> {
                   final d = docs[i].data();
                   return Card(
                     margin:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                     child: ListTile(
                       onTap: () => showEvidence(d),
                       leading: const CircleAvatar(
