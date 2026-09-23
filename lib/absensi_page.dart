@@ -136,7 +136,7 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
         // Ukuran dan kualitas yang lebih ringan agar foto cepat diupload
         // tanpa membuat proses absensi terlalu lama di jaringan lambat.
         maxWidth: 300,
-        maxHeight: 800,
+        maxHeight: 400,
         imageQuality: 35,
         preferredCameraDevice: CameraDevice.front,
       );
@@ -215,54 +215,54 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
     throw StateError('Foto tidak dapat dikompresi hingga 150 KB.');
   }
 
- Future<String> _uploadPhoto(String attendanceId) async {
-  const cloudName = 'xcyf8oxc';
-  const uploadPreset = 'Absensi-mbg';
+  Future<String> _uploadPhoto(String attendanceId) async {
+    const cloudName = 'xcyf8oxc';
+    const uploadPreset = 'Absensi-mbg';
 
-  final bytes = await _compressPhoto();
+    final bytes = await _compressPhoto();
 
-  final uri = Uri.parse(
-    'https://api.cloudinary.com/v1_1/$cloudName/image/upload',
-  );
-
-  final request = http.MultipartRequest('POST', uri);
-
-  request.fields['upload_preset'] = uploadPreset;
-
-  // Folder foto absensi
-  request.fields['folder'] = 'absensi/$attendanceId';
-
-  // Nama file
-  request.fields['public_id'] = _label;
-
-  request.files.add(
-    http.MultipartFile.fromBytes(
-      'file',
-      bytes,
-      filename: '$_label.jpg',
-    ),
-  );
-
-  final streamedResponse = await request.send().timeout(_networkTimeout);
-
-  final response = await http.Response.fromStream(streamedResponse);
-
-  if (response.statusCode < 200 || response.statusCode >= 300) {
-    throw StateError(
-      'Upload foto gagal (${response.statusCode}): ${response.body}',
+    final uri = Uri.parse(
+      'https://api.cloudinary.com/v1_1/$cloudName/image/upload',
     );
+
+    final request = http.MultipartRequest('POST', uri);
+
+    request.fields['upload_preset'] = uploadPreset;
+
+    // Folder foto absensi
+    request.fields['folder'] = 'absensi/$attendanceId';
+
+    // Nama file
+    request.fields['public_id'] = _label;
+
+    request.files.add(
+      http.MultipartFile.fromBytes(
+        'file',
+        bytes,
+        filename: '$_label.jpg',
+      ),
+    );
+
+    final streamedResponse = await request.send().timeout(_networkTimeout);
+
+    final response = await http.Response.fromStream(streamedResponse);
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw StateError(
+        'Upload foto gagal (${response.statusCode}): ${response.body}',
+      );
+    }
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+
+    final secureUrl = data['secure_url'];
+
+    if (secureUrl == null || secureUrl is! String || secureUrl.isEmpty) {
+      throw StateError('Cloudinary tidak mengembalikan URL foto.');
+    }
+
+    return secureUrl;
   }
-
-  final data = jsonDecode(response.body) as Map<String, dynamic>;
-
-  final secureUrl = data['secure_url'];
-
-  if (secureUrl == null || secureUrl is! String || secureUrl.isEmpty) {
-    throw StateError('Cloudinary tidak mengembalikan URL foto.');
-  }
-
-  return secureUrl;
-}
 
   void _setSavingStep(String step) {
     if (mounted) setState(() => _savingStep = step);
