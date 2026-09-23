@@ -8,9 +8,9 @@ class ActivationEmail {
   // Ganti dengan data dari akun EmailJS Anda.
   // ============================================================
 
-  static const String serviceId = 'ISI_SERVICE_ID';
-  static const String templateId = 'ISI_TEMPLATE_ID';
-  static const String publicKey = 'ISI_PUBLIC_KEY';
+  static const String serviceId = 'service_pohe0tu';
+  static const String templateId = 'template_mj77s2g';
+  static const String publicKey = 'f56hNpzcmtjb37XFL';
 
   // ============================================================
 
