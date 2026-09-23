@@ -16,7 +16,59 @@ class ActivationEmail {
   static const String _defaultUserId = 'f56hNpzcmtjb37XFL';
   static const String _defaultAccessToken = '';
 
-  // ============================================================
+  static Future<Map<String, String>> loadConfig() async {
+    final settingsRef = FirebaseFirestore.instance.doc('settings/emailjs');
+    final settingsSnap = await settingsRef.get();
+    final settings = settingsSnap.data() ?? <String, dynamic>{};
+
+    return {
+      'service_id': settings['service_id'] as String? ?? _defaultServiceId,
+      'template_id': settings['template_id'] as String? ?? _defaultTemplateId,
+      'user_id': settings['user_id'] as String? ?? _defaultUserId,
+      'accessToken': settings['accessToken'] as String? ?? _defaultAccessToken,
+    };
+  }
+
+  static Future<void> testConnection({required String toEmail}) async {
+    final email = toEmail.trim().toLowerCase();
+    if (email.isEmpty) {
+      throw StateError('Email uji belum diisi.');
+    }
+
+    final config = await loadConfig();
+    final serviceId = config['service_id']!;
+    final templateId = config['template_id']!;
+    final userId = config['user_id']!;
+    final accessToken = config['accessToken'] ?? '';
+
+    final uri = Uri.parse('https://api.emailjs.com/api/v1.0/email/send');
+    final body = {
+      'service_id': serviceId,
+      'template_id': templateId,
+      'user_id': userId,
+      if (accessToken.isNotEmpty) 'accessToken': accessToken,
+      'template_params': {
+        'email': email,
+        'to_name': 'Admin',
+        'name': 'EmailJS Test',
+        'project_name': 'Absensi Relawan',
+        'activation_url': 'https://example.com/emailjs-test',
+        'activation_code': 'EMAILJS_TEST',
+      },
+    };
+
+    final resp = await http.post(
+      uri,
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode(body),
+    );
+
+    if (resp.statusCode < 200 || resp.statusCode >= 300) {
+      throw StateError(
+        'EmailJS test gagal (${resp.statusCode}): ${resp.body}',
+      );
+    }
+  }
 
   static Future<void> send(
     DocumentReference<Map<String, dynamic>> employee,
@@ -76,15 +128,12 @@ class ActivationEmail {
     // ------------------------------------------------------------
 
     // Baca konfigurasi EmailJS dari Firestore (jika ada), fallback ke default.
-    final settingsRef = FirebaseFirestore.instance.doc('settings/emailjs');
-    final settingsSnap = await settingsRef.get();
-    final settings = settingsSnap.data() ?? <String, dynamic>{};
+    final config = await loadConfig();
 
-    final serviceId = settings['service_id'] as String? ?? _defaultServiceId;
-    final templateId = settings['template_id'] as String? ?? _defaultTemplateId;
-    final userId = settings['user_id'] as String? ?? _defaultUserId;
-    final accessToken =
-        settings['accessToken'] as String? ?? _defaultAccessToken;
+    final serviceId = config['service_id']!;
+    final templateId = config['template_id']!;
+    final userId = config['user_id']!;
+    final accessToken = config['accessToken'] ?? '';
 
     try {
       final uri = Uri.parse('https://api.emailjs.com/api/v1.0/email/send');

@@ -14,8 +14,8 @@ void main() {
   test('laporan export builds global and detail headers with counts', () {
     final report = buildLaporanReport(
       employees: [
-        {'id': 'emp-1', 'nama': 'Ayu', 'jabatan': 'HR'},
-        {'id': 'emp-2', 'nama': 'Budi', 'jabatan': 'IT'},
+        {'id': 'emp-1', 'nama': 'Ayu', 'jabatan': 'Staff'},
+        {'id': 'emp-2', 'nama': 'Budi', 'jabatan': 'Driver'},
       ],
       attendance: [
         {
@@ -51,7 +51,7 @@ void main() {
     expect(report['globalHeaders'], [
       'No',
       'Nama',
-      'Devisi',
+      'Jabatan',
       'Hadir',
       'Absen',
       'Jumlah Hadir',
@@ -60,15 +60,55 @@ void main() {
     expect(report['detailHeaders'], [
       'No',
       'Nama',
-      'Devisi',
+      'Jabatan',
       'Hari Tanggal',
       'Jam Masuk',
       'Jam Keluar',
       'Lokasi',
     ]);
-    expect(report['globalRows'][0], [1, 'Ayu', 'HR', 1, 1, 1, 1]);
+    expect(report['globalRows'][0], [1, 'Ayu', 'Staff', 1, 1, 1, 1]);
     expect(report['detailRows'][0][0], 1);
     expect(report['detailRows'][0][1], 'Budi');
-    expect(report['detailRows'][0][2], 'IT');
+    expect(report['detailRows'][0][2], 'Driver');
+  });
+
+  test('laporan report filters by name, jabatan, and date range', () {
+    final report = buildLaporanReport(
+      employees: [
+        {'id': 'emp-1', 'nama': 'Ayu', 'jabatan': 'Staff'},
+        {'id': 'emp-2', 'nama': 'Budi', 'jabatan': 'Driver'},
+      ],
+      attendance: [
+        {
+          'karyawanId': 'emp-1',
+          'nama': 'Ayu',
+          'status': 'hadir',
+          'tanggal': Timestamp.fromDate(DateTime(2026, 9, 1)),
+        },
+        {
+          'karyawanId': 'emp-2',
+          'nama': 'Budi',
+          'status': 'hadir',
+          'tanggal': Timestamp.fromDate(DateTime(2026, 9, 2)),
+        },
+        {
+          'karyawanId': 'emp-2',
+          'nama': 'Budi',
+          'status': 'hadir',
+          'tanggal': Timestamp.fromDate(DateTime(2026, 9, 15)),
+        },
+      ],
+      searchQuery: 'budi',
+      jabatanFilter: 'Driver',
+      startDate: DateTime(2026, 9, 2),
+      endDate: DateTime(2026, 9, 10),
+    );
+
+    expect(report['globalRows'], [
+      [1, 'Budi', 'Driver', 1, 0, 1, 0],
+    ]);
+    expect(report['detailRows'], [
+      [1, 'Budi', 'Driver', 'Rabu, 02 Sep 2026', '-', '-', 'Belum ada lokasi'],
+    ]);
   });
 }

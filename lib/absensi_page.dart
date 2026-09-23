@@ -256,8 +256,20 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
   }
 
   Future<String> _uploadPhoto(String attendanceId) async {
-    const cloudName = 'xcyf8oxc';
-    const uploadPreset = 'Absensi-mbg';
+    final settingsDoc =
+        await FirebaseFirestore.instance.doc('settings/emailjs').get();
+    final settings = settingsDoc.data() ?? <String, dynamic>{};
+
+    final cloudName = (settings['cloud_name'] as String? ?? 'xcyf8oxc').trim();
+    final uploadPreset =
+        (settings['cloudinary_upload_preset'] as String? ?? 'Absensi-mbg')
+            .trim();
+
+    if (cloudName.isEmpty || uploadPreset.isEmpty) {
+      throw StateError(
+        'Konfigurasi Cloudinary belum diisi. Isi Cloud Name dan Upload Preset di pengaturan.',
+      );
+    }
 
     final bytes = await _compressPhoto();
 

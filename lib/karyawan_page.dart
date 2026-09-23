@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'activation_email.dart';
+import 'laporan_page.dart';
 
 class KaryawanPage extends StatelessWidget {
   const KaryawanPage({super.key});
@@ -137,16 +138,20 @@ class _KaryawanFormDialogState extends State<KaryawanFormDialog> {
   late final TextEditingController noHp;
   late final TextEditingController jabatan;
   late final TextEditingController gaji;
+  String? selectedJabatan;
   bool saving = false;
 
   @override
   void initState() {
     super.initState();
     final d = widget.doc?.data() ?? {};
+    final currentJabatan = (d['jabatan'] ?? '').toString();
     nama = TextEditingController(text: d['nama'] ?? '');
     email = TextEditingController(text: d['email'] ?? '');
     noHp = TextEditingController(text: d['noHp'] ?? '');
-    jabatan = TextEditingController(text: d['jabatan'] ?? '');
+    jabatan = TextEditingController(text: currentJabatan);
+    selectedJabatan =
+        daftarJabatan.contains(currentJabatan) ? currentJabatan : null;
     gaji = TextEditingController(text: '${d['gaji'] ?? ''}');
   }
 
@@ -242,9 +247,24 @@ class _KaryawanFormDialogState extends State<KaryawanFormDialog> {
               keyboardType: TextInputType.phone,
               decoration: const InputDecoration(labelText: 'No. HP'),
             ),
-            TextField(
-              controller: jabatan,
+            DropdownButtonFormField<String>(
+              initialValue: selectedJabatan,
               decoration: const InputDecoration(labelText: 'Jabatan'),
+              items: daftarJabatan
+                  .map(
+                    (item) => DropdownMenuItem<String>(
+                      value: item,
+                      child: Text(item),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) {
+                if (value == null) return;
+                setState(() {
+                  selectedJabatan = value;
+                  jabatan.text = value;
+                });
+              },
             ),
             TextField(
               controller: gaji,
