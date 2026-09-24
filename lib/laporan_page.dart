@@ -43,8 +43,8 @@ const List<String> globalLaporanHeaders = [
   'Jabatan',
   'Hadir',
   'Absen',
-  'Jumlah Hadir',
-  'Jumlah Absen',
+  'Gaji',
+  'Total Gaji',
 ];
 
 const List<String> detailLaporanHeaders = [
@@ -202,6 +202,10 @@ Map<String, dynamic> buildLaporanReport({
       final status = (item['status'] ?? '').toString().toLowerCase();
       return status == 'absen' || status == 'alpha' || status == 'alpa';
     }).length;
+    final gaji = (employee['gaji'] is num)
+        ? (employee['gaji'] as num).toDouble()
+        : double.tryParse((employee['gaji'] ?? '0').toString()) ?? 0.0;
+    final totalGaji = hadir * gaji;
 
     globalRows.add([
       i + 1,
@@ -209,8 +213,8 @@ Map<String, dynamic> buildLaporanReport({
       jabatan,
       hadir,
       absen,
-      hadir,
-      absen,
+      gaji,
+      totalGaji,
     ]);
   }
 
