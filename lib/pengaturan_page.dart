@@ -1,0 +1,369 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+
+import 'activation_email.dart';
+
+class PengaturanPage extends StatelessWidget {
+  const PengaturanPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Pengaturan')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _SettingsTile(
+            icon: Icons.email_outlined,
+            title: 'EmailJS',
+            subtitle: 'Konfigurasi service, template, dan user ID',
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const EmailJsSettingsPage()),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          _SettingsTile(
+            icon: Icons.cloud_upload_outlined,
+            title: 'Cloudinary',
+            subtitle: 'Konfigurasi cloud name dan upload preset',
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const CloudinarySettingsPage(),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingsTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _SettingsTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor:
+              Theme.of(context).primaryColor.withValues(alpha: 0.12),
+          child: Icon(icon, color: Theme.of(context).primaryColor),
+        ),
+        title: Text(title),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
+      ),
+    );
+  }
+}
+
+class EmailJsSettingsPage extends StatefulWidget {
+  const EmailJsSettingsPage({super.key});
+
+  @override
+  State<EmailJsSettingsPage> createState() => _EmailJsSettingsPageState();
+}
+
+class _EmailJsSettingsPageState extends State<EmailJsSettingsPage> {
+  final _serviceController = TextEditingController();
+  final _templateController = TextEditingController();
+  final _userIdController = TextEditingController();
+  final _accessTokenController = TextEditingController();
+  final _testEmailController = TextEditingController();
+  bool _saving = false;
+  bool _testing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSettings();
+  }
+
+  Future<void> _loadSettings() async {
+    final doc = await FirebaseFirestore.instance.doc('settings/emailjs').get();
+    final data = doc.data() ?? {};
+    _serviceController.text = data['service_id'] ?? '';
+    _templateController.text = data['template_id'] ?? '';
+    _userIdController.text = data['user_id'] ?? '';
+    _accessTokenController.text = data['accessToken'] ?? '';
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      await FirebaseFirestore.instance.doc('settings/emailjs').set({
+        'service_id': _serviceController.text.trim(),
+        'template_id': _templateController.text.trim(),
+        'user_id': _userIdController.text.trim(),
+        'accessToken': _accessTokenController.text.trim(),
+      }, SetOptions(merge: true));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Pengaturan EmailJS disimpan.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  String _formatEmailError(Object error) {
+    final message = error.toString();
+    return message
+        .replaceFirst('Exception: ', '')
+        .replaceFirst('StateError: ', '')
+        .replaceFirst('Error: ', '');
+  }
+
+  Future<void> _testEmailJs() async {
+    final email = _testEmailController.text.trim();
+    if (email.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Masukkan email uji terlebih dahulu.')),
+        );
+      }
+      return;
+    }
+
+    setState(() => _testing = true);
+    try {
+      await ActivationEmail.testConnection(toEmail: email);
+      if (mounted) {
+        await showDialog<void>(
+          context: context,
+          builder: (_) => AlertDialog(
+            title: const Text('EmailJS Berhasil'),
+            content: Text(
+              'Koneksi EmailJS berhasil. Email uji telah dikirim ke $email.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Tutup'),
+              ),
+            ],
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        await showDialog<void>(
+          context: context,
+          builder: (_) => AlertDialog(
+            title: const Text('EmailJS Gagal'),
+            content: Text(_formatEmailError(error)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Tutup'),
+              ),
+            ],
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _testing = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _serviceController.dispose();
+    _templateController.dispose();
+    _userIdController.dispose();
+    _accessTokenController.dispose();
+    _testEmailController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('EmailJS')),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: ListView(
+          children: [
+            TextField(
+              controller: _serviceController,
+              decoration: const InputDecoration(labelText: 'Service ID'),
+            ),
+            TextField(
+              controller: _templateController,
+              decoration: const InputDecoration(labelText: 'Template ID'),
+            ),
+            TextField(
+              controller: _userIdController,
+              decoration:
+                  const InputDecoration(labelText: 'Public Key (user_id)'),
+            ),
+            TextField(
+              controller: _accessTokenController,
+              decoration: const InputDecoration(
+                labelText: 'Access Token (private key)',
+              ),
+              obscureText: true,
+            ),
+            const SizedBox(height: 20),
+            TextField(
+              controller: _testEmailController,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(
+                labelText: 'Email uji EmailJS',
+                hintText: 'admin@contoh.com',
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton(
+                    onPressed: _saving ? null : _save,
+                    child: _saving
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Simpan'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _testing ? null : _testEmailJs,
+                    child: _testing
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Test EmailJS'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class CloudinarySettingsPage extends StatefulWidget {
+  const CloudinarySettingsPage({super.key});
+
+  @override
+  State<CloudinarySettingsPage> createState() => _CloudinarySettingsPageState();
+}
+
+class _CloudinarySettingsPageState extends State<CloudinarySettingsPage> {
+  final _cloudNameController = TextEditingController();
+  final _uploadPresetController = TextEditingController();
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSettings();
+  }
+
+  Future<void> _loadSettings() async {
+    final doc = await FirebaseFirestore.instance.doc('settings/emailjs').get();
+    final data = doc.data() ?? {};
+    _cloudNameController.text = data['cloud_name'] ?? '';
+    _uploadPresetController.text = data['cloudinary_upload_preset'] ?? '';
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _save() async {
+    final cloudName = _cloudNameController.text.trim();
+    final uploadPreset = _uploadPresetController.text.trim();
+
+    if (cloudName.isEmpty || uploadPreset.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Cloud Name dan Upload Preset wajib diisi.'),
+          ),
+        );
+      }
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      await FirebaseFirestore.instance.doc('settings/emailjs').set({
+        'cloud_name': cloudName,
+        'cloudinary_upload_preset': uploadPreset,
+      }, SetOptions(merge: true));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Pengaturan Cloudinary disimpan.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _cloudNameController.dispose();
+    _uploadPresetController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Cloudinary')),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: ListView(
+          children: [
+            TextField(
+              controller: _cloudNameController,
+              decoration: const InputDecoration(labelText: 'Cloud Name'),
+            ),
+            TextField(
+              controller: _uploadPresetController,
+              decoration: const InputDecoration(labelText: 'Upload Preset'),
+            ),
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: _saving ? null : _save,
+              child: _saving
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
