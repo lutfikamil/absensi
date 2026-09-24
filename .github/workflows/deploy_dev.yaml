@@ -1,4 +1,4 @@
-name: Web to Firebase (ANIM)
+name: Web to Firebase (SPPG)
 
 on:
   workflow_dispatch:
