@@ -177,6 +177,7 @@ Map<String, dynamic> buildLaporanReport({
 
   final globalRows = <List<dynamic>>[];
   final detailRows = <List<dynamic>>[];
+  final detailIds = <String>[];
   final sortedEmployees = [...filteredEmployees]..sort((a, b) =>
       ((a['nama'] ?? '') as String)
           .toLowerCase()
@@ -228,6 +229,9 @@ Map<String, dynamic> buildLaporanReport({
 
   for (var i = 0; i < sortedAttendance.length; i++) {
     final item = sortedAttendance[i];
+    final attendanceId = (item['id'] ?? '').toString();
+    detailIds.add(attendanceId);
+
     final employeeId = (item['karyawanId'] ?? '').toString();
     final employee = employeeId.isNotEmpty ? employeeIndex[employeeId] : null;
     final nama = (item['nama'] ?? employee?['nama'] ?? '-').toString();
@@ -266,6 +270,7 @@ Map<String, dynamic> buildLaporanReport({
     'globalRows': globalRows,
     'detailHeaders': detailLaporanHeaders,
     'detailRows': detailRows,
+    'detailIds': detailIds,
   };
 }
 
@@ -319,6 +324,211 @@ Future<String?> downloadLaporanExcel({
   final file = File('${dir.path}/$fileName');
   await file.writeAsBytes(bytes);
   return file.path;
+}
+
+class AttendanceEditDialog extends StatefulWidget {
+  final String attendanceId;
+  final Map<String, dynamic> data;
+
+  const AttendanceEditDialog({
+    super.key,
+    required this.attendanceId,
+    required this.data,
+  });
+
+  @override
+  State<AttendanceEditDialog> createState() => _AttendanceEditDialogState();
+}
+
+class _AttendanceEditDialogState extends State<AttendanceEditDialog> {
+  late String _status;
+  late final TextEditingController _jamMasukController;
+  late final TextEditingController _jamPulangController;
+  bool _saving = false;
+
+  static final List<String> _allowedStatuses = ['hadir', 'absen', 'alpha'];
+
+  @override
+  void initState() {
+    super.initState();
+    final jamMasuk = (widget.data['jamMasuk'] as Timestamp?)?.toDate();
+    final jamPulang = (widget.data['jamPulang'] as Timestamp?)?.toDate();
+
+    _status = (widget.data['status'] ?? 'hadir').toString();
+    _jamMasukController = TextEditingController(
+      text: jamMasuk == null ? '' : DateFormat('HH:mm').format(jamMasuk),
+    );
+    _jamPulangController = TextEditingController(
+      text: jamPulang == null ? '' : DateFormat('HH:mm').format(jamPulang),
+    );
+
+    if (!_allowedStatuses.contains(_status.toLowerCase())) {
+      _status = 'hadir';
+    }
+  }
+
+  DateTime _parseTime(String rawTime, DateTime fallbackDate) {
+    final text = rawTime.trim();
+    if (text.isEmpty) {
+      return fallbackDate;
+    }
+
+    final parts = text.split(':');
+    if (parts.length != 2) {
+      throw FormatException('Format jam tidak valid. Gunakan HH:mm.');
+    }
+
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null) {
+      throw FormatException('Format jam tidak valid. Gunakan HH:mm.');
+    }
+
+    return DateTime(
+      fallbackDate.year,
+      fallbackDate.month,
+      fallbackDate.day,
+      hour.clamp(0, 23),
+      minute.clamp(0, 59),
+    );
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+
+    try {
+      final tanggal =
+          (widget.data['tanggal'] as Timestamp?)?.toDate() ?? DateTime.now();
+      final payload = <String, dynamic>{
+        'status': _status.toLowerCase(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+
+      final jamMasukText = _jamMasukController.text.trim();
+      final jamPulangText = _jamPulangController.text.trim();
+
+      if (jamMasukText.isEmpty) {
+        payload['jamMasuk'] = null;
+      } else {
+        payload['jamMasuk'] = Timestamp.fromDate(
+          _parseTime(jamMasukText, tanggal),
+        );
+      }
+
+      if (jamPulangText.isEmpty) {
+        payload['jamPulang'] = null;
+      } else {
+        payload['jamPulang'] = Timestamp.fromDate(
+          _parseTime(jamPulangText, tanggal),
+        );
+      }
+
+      await FirebaseFirestore.instance
+          .collection('absensi')
+          .doc(widget.attendanceId)
+          .update(payload);
+
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Absensi berhasil dikoreksi.')),
+        );
+      }
+    } on FormatException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gagal menyimpan koreksi absensi.')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _jamMasukController.dispose();
+    _jamPulangController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Koreksi Absensi'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Status'),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              initialValue: _allowedStatuses.contains(_status.toLowerCase())
+                  ? _status.toLowerCase()
+                  : 'hadir',
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+              ),
+              items: _allowedStatuses
+                  .map(
+                    (value) => DropdownMenuItem<String>(
+                      value: value,
+                      child: Text(value),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() => _status = value);
+                }
+              },
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _jamMasukController,
+              decoration: const InputDecoration(
+                labelText: 'Jam masuk (HH:mm)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _jamPulangController,
+              decoration: const InputDecoration(
+                labelText: 'Jam pulang (HH:mm)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          child: _saving
+              ? const SizedBox(
+                  height: 18,
+                  width: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Simpan'),
+        ),
+      ],
+    );
+  }
 }
 
 class LaporanPage extends StatefulWidget {
@@ -458,7 +668,51 @@ class _LaporanPageState extends State<LaporanPage> {
     }
   }
 
-  Widget _buildTable(List<String> headers, List<List<dynamic>> rows) {
+  Future<void> _openAttendanceEditor(String attendanceId) async {
+    final item = _attendance.firstWhere(
+      (entry) => (entry['id'] ?? '').toString() == attendanceId,
+      orElse: () => <String, dynamic>{},
+    );
+
+    if (item.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Data absensi tidak ditemukan.')),
+      );
+      return;
+    }
+
+    await showDialog<void>(
+      context: context,
+      builder: (_) =>
+          AttendanceEditDialog(attendanceId: attendanceId, data: item),
+    );
+
+    await _loadData();
+  }
+
+  DataCell _buildEditActionButton(String attendanceId) {
+    if (attendanceId.isEmpty) {
+      return const DataCell(Text('-'));
+    }
+
+    return DataCell(
+      TextButton.icon(
+        onPressed: () => _openAttendanceEditor(attendanceId),
+        icon: const Icon(Icons.edit_calendar_outlined, size: 16),
+        label: const Text('Koreksi'),
+      ),
+    );
+  }
+
+  Widget _buildTable(
+    List<String> headers,
+    List<List<dynamic>> rows, {
+    List<String> actionIds = const [],
+  }) {
+    final hasActions = actionIds.isNotEmpty;
+    final displayHeaders = hasActions ? [...headers, 'Aksi'] : headers;
+
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -485,12 +739,19 @@ class _LaporanPageState extends State<LaporanPage> {
             dataRowMaxHeight: 52,
             columnSpacing: 18,
             horizontalMargin: 12,
-            columns: headers
+            columns: displayHeaders
                 .map((header) => DataColumn(label: Text(header)))
                 .toList(),
             rows: rows.asMap().entries.map((entry) {
               final index = entry.key;
               final row = entry.value;
+              final cells =
+                  row.map((value) => DataCell(Text(value.toString()))).toList();
+
+              if (hasActions) {
+                cells.add(_buildEditActionButton(actionIds[index]));
+              }
+
               return DataRow(
                 color: WidgetStateProperty.resolveWith((states) {
                   if (index.isEven) {
@@ -498,9 +759,7 @@ class _LaporanPageState extends State<LaporanPage> {
                   }
                   return Colors.grey.shade50;
                 }),
-                cells: row
-                    .map((value) => DataCell(Text(value.toString())))
-                    .toList(),
+                cells: cells,
               );
             }).toList(),
           ),
@@ -529,6 +788,8 @@ class _LaporanPageState extends State<LaporanPage> {
     final globalRows = report['globalRows'] as List<List<dynamic>>;
     final detailHeaders = report['detailHeaders'] as List<String>;
     final detailRows = report['detailRows'] as List<List<dynamic>>;
+    final detailIds =
+        (report['detailIds'] as List<String>? ?? const <String>[]);
 
     final primaryColor = Theme.of(context).primaryColor;
 
@@ -666,7 +927,8 @@ class _LaporanPageState extends State<LaporanPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const SizedBox(height: 12),
-                            _buildTable(detailHeaders, detailRows),
+                            _buildTable(detailHeaders, detailRows,
+                                actionIds: detailIds),
                           ],
                         ),
                       ),

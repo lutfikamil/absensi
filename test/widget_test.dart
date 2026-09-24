@@ -54,8 +54,8 @@ void main() {
       'Jabatan',
       'Hadir',
       'Absen',
-      'Jumlah Hadir',
-      'Jumlah Absen',
+      'Gaji',
+      'Total Gaji',
     ]);
     expect(report['detailHeaders'], [
       'No',
@@ -66,7 +66,7 @@ void main() {
       'Jam Keluar',
       'Lokasi',
     ]);
-    expect(report['globalRows'][0], [1, 'Ayu', 'Staff', 1, 1, 1, 1]);
+    expect(report['globalRows'][0], [1, 'Ayu', 'Staff', 1, 1, 0.0, 0.0]);
     expect(report['detailRows'][0][0], 1);
     expect(report['detailRows'][0][1], 'Budi');
     expect(report['detailRows'][0][2], 'Driver');
@@ -75,8 +75,8 @@ void main() {
   test('laporan report filters by name, jabatan, and date range', () {
     final report = buildLaporanReport(
       employees: [
-        {'id': 'emp-1', 'nama': 'Ayu', 'jabatan': 'Staff'},
-        {'id': 'emp-2', 'nama': 'Budi', 'jabatan': 'Driver'},
+        {'id': 'emp-1', 'nama': 'Ayu', 'jabatan': 'Staff', 'gaji': 150000},
+        {'id': 'emp-2', 'nama': 'Budi', 'jabatan': 'Driver', 'gaji': 200000},
       ],
       attendance: [
         {
@@ -105,7 +105,7 @@ void main() {
     );
 
     expect(report['globalRows'], [
-      [1, 'Budi', 'Driver', 1, 0, 1, 0],
+      [1, 'Budi', 'Driver', 1, 0, 200000, 200000],
     ]);
     expect(report['detailRows'], [
       [1, 'Budi', 'Driver', 'Rabu, 02 Sep 2026', '-', '-', 'Belum ada lokasi'],

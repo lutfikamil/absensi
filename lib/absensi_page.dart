@@ -260,9 +260,11 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
         await FirebaseFirestore.instance.doc('settings/emailjs').get();
     final settings = settingsDoc.data() ?? <String, dynamic>{};
 
-    final cloudName = (settings['cloud_name'] as String? ?? 'xcyf8oxc').trim();
+    final cloudName =
+        (settings['cloud_name'] as String? ?? /*'xcyf8oxc'*/ '').trim();
     final uploadPreset =
-        (settings['cloudinary_upload_preset'] as String? ?? 'Absensi-mbg')
+        (settings['cloudinary_upload_preset'] as String? ?? /*'Absensi-mbg'*/
+                '')
             .trim();
 
     if (cloudName.isEmpty || uploadPreset.isEmpty) {
