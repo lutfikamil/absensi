@@ -92,6 +92,15 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Attendance upload settings are intentionally kept in a separate document
+    // from EmailJS credentials. Employees need the Cloudinary cloud name and
+    // unsigned upload preset to submit attendance evidence, but must never be
+    // able to read the EmailJS access token.
+    match /settings/attendance {
+      allow read: if signedIn();
+      allow write: if isOwner();
+    }
+
     match /settings/{id} {
       allow read, write: if isOwner();
     }
