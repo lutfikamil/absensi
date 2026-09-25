@@ -261,5 +261,3 @@ hanya dapat dibaca oleh owner.
 Aplikasi ini dibuat untuk kebutuhan operasional absensi dan pengelolaan data karyawan di satu usaha/organisasi.
 
 ---
-
-Jika Anda mau, saya juga bisa membuat versi README yang lebih formal untuk GitHub, atau versi yang lebih ringkas untuk kebutuhan demo/presentasi.
