@@ -528,8 +528,31 @@ class _CloudinarySettingsPageState extends State<CloudinarySettingsPage> {
   }
 
   Future<void> _loadSettings() async {
-    final doc = await FirebaseFirestore.instance.doc('settings/emailjs').get();
-    final data = doc.data() ?? {};
+    final attendanceSettings =
+        FirebaseFirestore.instance.doc('settings/attendance');
+    final doc = await attendanceSettings.get();
+    var data = doc.data() ?? <String, dynamic>{};
+
+    // Move the non-sensitive Cloudinary configuration out of the legacy
+    // EmailJS document the first time an owner opens this page. This keeps
+    // existing installations working without exposing the EmailJS token to
+    // employee accounts.
+    if (!doc.exists) {
+      final legacy =
+          await FirebaseFirestore.instance.doc('settings/emailjs').get();
+      final legacyData = legacy.data() ?? <String, dynamic>{};
+      final cloudName = (legacyData['cloud_name'] as String? ?? '').trim();
+      final uploadPreset =
+          (legacyData['cloudinary_upload_preset'] as String? ?? '').trim();
+      if (cloudName.isNotEmpty && uploadPreset.isNotEmpty) {
+        data = {
+          'cloud_name': cloudName,
+          'cloudinary_upload_preset': uploadPreset,
+        };
+        await attendanceSettings.set(data);
+      }
+    }
+
     _cloudNameController.text = data['cloud_name'] ?? '';
     _uploadPresetController.text = data['cloudinary_upload_preset'] ?? '';
     if (mounted) setState(() {});
@@ -552,7 +575,7 @@ class _CloudinarySettingsPageState extends State<CloudinarySettingsPage> {
 
     setState(() => _saving = true);
     try {
-      await FirebaseFirestore.instance.doc('settings/emailjs').set({
+      await FirebaseFirestore.instance.doc('settings/attendance').set({
         'cloud_name': cloudName,
         'cloudinary_upload_preset': uploadPreset,
       }, SetOptions(merge: true));

@@ -337,7 +337,7 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
 
   Future<String> _uploadPhoto(String attendanceId) async {
     final settingsDoc =
-        await FirebaseFirestore.instance.doc('settings/emailjs').get();
+        await FirebaseFirestore.instance.doc('settings/attendance').get();
     final settings = settingsDoc.data() ?? <String, dynamic>{};
 
     final cloudName =
