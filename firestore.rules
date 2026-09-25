@@ -61,7 +61,12 @@ service cloud.firestore {
     }
 
     match /absensi/{id} {
-      allow read: if isOwner() || (isEmployee() && resource.data.karyawanId == userData().karyawanId);
+      // A karyawan may only read attendance records that already belong to
+      // their linked karyawan document.
+      allow read: if isOwner() || (
+        isEmployee()
+        && resource.data.karyawanId == userData().karyawanId
+      );
       allow create: if isOwner() || (
         isEmployee()
         && request.resource.data.karyawanId is string
@@ -71,6 +76,16 @@ service cloud.firestore {
         isEmployee()
         && resource.data.karyawanId == userData().karyawanId
         && request.resource.data.karyawanId == resource.data.karyawanId
+        // Employees may only complete their own existing check-in; they cannot
+        // overwrite check-in data or submit a second check-out.
+        && resource.data.jamPulang == null
+        && request.resource.data.jamPulang != null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'jamPulang',
+          'fotoPulangUrl',
+          'lokasiPulang',
+          'updatedAt'
+        ])
       );
       allow delete: if false;
     }
