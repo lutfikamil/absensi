@@ -41,8 +41,8 @@ const List<String> globalLaporanHeaders = [
   'Nama',
   'Jabatan',
   'Hadir',
-  'Absen',
   'Ganti',
+  'Absen',
   'Gaji',
   'Total Gaji',
 ];
@@ -207,10 +207,10 @@ Map<String, dynamic> buildLaporanReport({
 
     final hadir = records.where((item) {
       final status = (item['status'] ?? '').toString().toLowerCase();
-      return status == 'hadir';
+      return status == 'hadir'|| status == 'ganti';
     }).length;
 final status = (item['status'] ?? '').toString().toLowerCase();
-      return status == 'ganti' || status == 'hadir';
+      return status == 'ganti';
     }).length;
     final absen = records.where((item) {
       final status = (item['status'] ?? '').toString().toLowerCase();
