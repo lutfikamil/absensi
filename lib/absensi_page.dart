@@ -457,7 +457,10 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
           'updatedAt': FieldValue.serverTimestamp(),
         }).timeout(_networkTimeout);
       } else {
+        // Rules require request.resource.data.karyawanId to match resource.data.karyawanId
+        // Include `karyawanId` in the update so Firestore rules allow the write.
         await ref.update({
+          'karyawanId': widget.employee.id,
           'jamPulang': Timestamp.fromDate(now),
           'fotoPulangUrl': photoUrl,
           'lokasiPulang': location,
@@ -477,11 +480,15 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
           'Proses terlalu lama. Periksa koneksi internet lalu coba lagi.',
         );
       }
-    } on FirebaseException catch (_) {
+    } on FirebaseException catch (e) {
+      // Tampilkan pesan error Firebase agar lebih mudah didiagnosis.
+      // Cetak juga ke console untuk debugging pada development.
+      // Contoh: permission-denied
+      // ignore: avoid_print
+      print('FirebaseException during attendance save: ${e.code} ${e.message}');
       if (mounted) {
-        _message(
-          'Gagal menyimpan data absensi. Periksa koneksi dan Firestore.',
-        );
+        _message(e.message ??
+            'Gagal menyimpan data absensi. Periksa koneksi dan Firestore.');
       }
     } on StateError catch (e) {
       if (mounted) {

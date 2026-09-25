@@ -225,7 +225,7 @@ class _KaryawanPageState extends State<KaryawanPage> {
                 case SortOption.jabatanDesc:
                   return (ad['jabatan'] ?? ad['devisi'] ?? '').toString();
               }
-              return '';
+              //  return '';
             }
 
             String bVal() {
@@ -237,11 +237,14 @@ class _KaryawanPageState extends State<KaryawanPage> {
                 case SortOption.jabatanDesc:
                   return (bd['jabatan'] ?? bd['devisi'] ?? '').toString();
               }
-              return '';
+              //  return '';
             }
 
             final cmp = aVal().toLowerCase().compareTo(bVal().toLowerCase());
-            if (_sort == SortOption.namaDesc || _sort == SortOption.jabatanDesc) return -cmp;
+            if (_sort == SortOption.namaDesc ||
+                _sort == SortOption.jabatanDesc) {
+              return -cmp;
+            }
             return cmp;
           });
 
@@ -258,68 +261,77 @@ class _KaryawanPageState extends State<KaryawanPage> {
                       if (v != null) setState(() => _sort = v);
                     },
                     items: const [
-                      DropdownMenuItem(value: SortOption.namaAsc, child: Text('Nama A–Z')),
-                      DropdownMenuItem(value: SortOption.namaDesc, child: Text('Nama Z–A')),
-                      DropdownMenuItem(value: SortOption.jabatanAsc, child: Text('Divisi A–Z')),
-                      DropdownMenuItem(value: SortOption.jabatanDesc, child: Text('Divisi Z–A')),
+                      DropdownMenuItem(
+                          value: SortOption.namaAsc, child: Text('Nama A–Z')),
+                      DropdownMenuItem(
+                          value: SortOption.namaDesc, child: Text('Nama Z–A')),
+                      DropdownMenuItem(
+                          value: SortOption.jabatanAsc,
+                          child: Text('Divisi A–Z')),
+                      DropdownMenuItem(
+                          value: SortOption.jabatanDesc,
+                          child: Text('Divisi Z–A')),
                     ],
                   ),
                 ],
               ),
             );
           }
-          if (docs.isEmpty) return const Center(child: Text('Belum ada karyawan.'));
 
-          return Column(
-            children: [
-              sortControls(),
-              Expanded(
+          if (docs.isEmpty) {
+            return const Center(child: Text('Belum ada karyawan.'));
+          }
+
+          return Column(children: [
+            sortControls(),
+            Expanded(
                 child: ListView.builder(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: docs.length,
-                  itemBuilder: (context, i) {
-              final d = docs[i];
-              final data = d.data();
-              final aktif = data['status'] == 'aktif';
-              return Card(
-                child: ListTile(
-                  leading: CircleAvatar(
-                    child: Text(
-                      (data['nama'] ?? '?')
-                          .toString()
-                          .substring(0, 1)
-                          .toUpperCase(),
+              padding: const EdgeInsets.all(12),
+              itemCount: docs.length,
+              itemBuilder: (context, i) {
+                final d = docs[i];
+                final data = d.data();
+                final aktif = data['status'] == 'aktif';
+                return Card(
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      child: Text(
+                        (data['nama'] ?? '?')
+                            .toString()
+                            .substring(0, 1)
+                            .toUpperCase(),
+                      ),
+                    ),
+                    title: Text(data['nama'] ?? '-'),
+                    subtitle: Text(
+                        '${data['jabatan'] ?? '-'} • ${aktif ? 'Aktif' : 'Nonaktif'}\nKode akses: ${d.id}'),
+                    isThreeLine: true,
+                    trailing: PopupMenuButton<String>(
+                      onSelected: (value) async {
+                        if (value == 'edit') openForm(context, d);
+                        if (value == 'status') toggleStatus(context, d);
+                        if (value == 'sendActivation') {
+                          await sendActivationLink(context, d);
+                        }
+                      },
+                      itemBuilder: (_) => [
+                        const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                        if (aktif)
+                          const PopupMenuItem(
+                            value: 'sendActivation',
+                            child: Text('Kirim link aktivasi'),
+                          ),
+                        PopupMenuItem(
+                          value: 'status',
+                          child: Text(aktif ? 'Nonaktifkan' : 'Aktifkan'),
+                        ),
+                      ],
                     ),
                   ),
-                  title: Text(data['nama'] ?? '-'),
-                  subtitle: Text(
-                      '${data['jabatan'] ?? '-'} • ${aktif ? 'Aktif' : 'Nonaktif'}\nKode akses: ${d.id}'),
-                  isThreeLine: true,
-                  trailing: PopupMenuButton<String>(
-                    onSelected: (value) async {
-                      if (value == 'edit') openForm(context, d);
-                      if (value == 'status') toggleStatus(context, d);
-                      if (value == 'sendActivation') {
-                        await sendActivationLink(context, d);
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                      if (aktif)
-                        const PopupMenuItem(
-                          value: 'sendActivation',
-                          child: Text('Kirim link aktivasi'),
-                        ),
-                      PopupMenuItem(
-                        value: 'status',
-                        child: Text(aktif ? 'Nonaktifkan' : 'Aktifkan'),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-              ))]);
+                );
+              },
+            ))
+          ]);
         },
       ),
       floatingActionButton: FloatingActionButton.extended(
