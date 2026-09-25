@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'activation_email.dart';
 
@@ -90,6 +91,71 @@ class _SettingsTile extends StatelessWidget {
 
 class SetupGuidePage extends StatelessWidget {
   const SetupGuidePage({super.key});
+
+  static const String _emailTemplateExample = '''<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <style>
+      body {
+        font-family: Arial, Helvetica, sans-serif;
+        color: #333;
+        margin: 0;
+        padding: 20px;
+      }
+      .container {
+        max-width: 600px;
+        margin: 0 auto;
+      }
+      .btn {
+        display: inline-block;
+        padding: 12px 18px;
+        background: #1a73e8;
+        color: #fff;
+        text-decoration: none;
+        border-radius: 6px;
+      }
+      .footer {
+        font-size: 12px;
+        color: #666;
+        margin-top: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h2>Halo {{to_name}},</h2>
+      <p>Terima kasih, Anda telah didaftarkan di <strong>{{project_name}}</strong>.</p>
+      <p>Klik tombol di bawah untuk mengaktifkan akun Anda:</p>
+      <p><a class="btn" href="{{activation_url}}">Aktifkan Akun</a></p>
+      <p>Jika tombol tidak bekerja, buka link berikut di browser:</p>
+      <p><a href="{{activation_url}}">{{activation_url}}</a></p>
+      <p>Atau gunakan kode aktivasi ini:</p>
+      <p style="font-weight:700;font-size:1.1em">{{activation_code}}</p>
+      <hr />
+      <p class="footer">
+        Jika Anda tidak meminta aktivasi ini, abaikan email ini.<br />
+        Salam,<br />
+        {{project_name}}
+      </p>
+    </div>
+  </body>
+</html>''';
+
+  Future<void> _copyTemplate(BuildContext context) async {
+    await Clipboard.setData(
+      const ClipboardData(text: _emailTemplateExample),
+    );
+
+    if (!context.mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Template EmailJS berhasil disalin.'),
+      ),
+    );
+  }
 
   Widget _section(BuildContext context, String title, List<String> items) {
     return Container(
@@ -190,6 +256,45 @@ class SetupGuidePage extends StatelessWidget {
                 'Cloudinary: Cloud Name = contohcloud, Upload Preset = absensi_upload.',
                 'Email uji: admin@contoh.com',
               ],
+            ),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              margin: const EdgeInsets.only(bottom: 16),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Template EmailJS siap salin',
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      TextButton.icon(
+                        onPressed: () => _copyTemplate(context),
+                        icon: const Icon(Icons.copy_all_outlined),
+                        label: const Text('Salin'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  SelectableText(
+                    _emailTemplateExample,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
