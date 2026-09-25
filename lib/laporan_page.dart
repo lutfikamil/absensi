@@ -43,6 +43,7 @@ const List<String> globalLaporanHeaders = [
   'Nama',
   'Jabatan',
   'Hadir',
+  'Ganti',
   'Absen',
   'Gaji',
   'Total Gaji',
@@ -198,11 +199,12 @@ Map<String, dynamic> buildLaporanReport({
   final globalRows = <List<dynamic>>[];
   final detailRows = <List<dynamic>>[];
   final detailIds = <String>[];
-  final sortedEmployees = [...filteredEmployees]..sort((a, b) =>
-      ((a['nama'] ?? '') as String)
-          .toLowerCase()
-          .compareTo(((b['nama'] ?? '') as String).toLowerCase()));
+  final sortedEmployees = [...filteredEmployees]..sort((a, b) {
+      final namaA = (a['nama'] ?? '').toString().toLowerCase();
+      final namaB = (b['nama'] ?? '').toString().toLowerCase();
 
+      return namaA.compareTo(namaB);
+    });
   for (var i = 0; i < sortedEmployees.length; i++) {
     final employee = sortedEmployees[i];
     final employeeId =
@@ -215,9 +217,18 @@ Map<String, dynamic> buildLaporanReport({
         ? attendanceByEmployee[employeeId] ?? const []
         : attendanceByEmployee[employeeName] ?? const [];
 
+    // Status hadir dan ganti sama-sama dihitung sebagai hadir.
     final hadir = records.where((item) {
-      final status = (item['status'] ?? '').toString().toLowerCase();
-      return status == 'hadir';
+      final status = (item['status'] ?? '').toString().trim().toLowerCase();
+
+      return status == 'hadir' || status == 'ganti';
+    }).length;
+
+    // Status ganti tetap dihitung terpisah untuk kolom Ganti.
+    final ganti = records.where((item) {
+      final status = (item['status'] ?? '').toString().trim().toLowerCase();
+
+      return status == 'ganti';
     }).length;
     final absen = records.where((item) {
       final status = (item['status'] ?? '').toString().toLowerCase();
@@ -233,6 +244,7 @@ Map<String, dynamic> buildLaporanReport({
       employeeName,
       jabatan,
       hadir,
+      ganti,
       absen,
       gaji,
       totalGaji,
