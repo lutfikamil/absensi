@@ -38,6 +38,19 @@ class PengaturanPage extends StatelessWidget {
               );
             },
           ),
+/*          const SizedBox(height: 12),
+          _SettingsTile(
+            icon: Icons.menu_book_outlined,
+            title: 'Panduan Setup',
+            subtitle: 'Cara daftar dan mengisi EmailJS serta Cloudinary',
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SetupGuidePage()),
+              );
+            },
+          ),
+*/
         ],
       ),
     );
@@ -70,6 +83,116 @@ class _SettingsTile extends StatelessWidget {
         subtitle: Text(subtitle),
         trailing: const Icon(Icons.chevron_right),
         onTap: onTap,
+      ),
+    );
+  }
+}
+
+class SetupGuidePage extends StatelessWidget {
+  const SetupGuidePage({super.key});
+
+  Widget _section(BuildContext context, String title, List<String> items) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 10),
+          ...items.map((item) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('• ',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
+                    Expanded(child: Text(item)),
+                  ],
+                ),
+              )),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Panduan Setup')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Panduan pengisian EmailJS dan Cloudinary',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+            ),
+            const SizedBox(height: 16),
+            _section(
+              context,
+              '1. EmailJS untuk kirim email aktivasi',
+              [
+                'Buka https://www.emailjs.com, lalu daftar akun dan masuk ke dashboard.',
+                'Pilih Email Services, lalu hubungkan akun Gmail/SMTP yang ingin dipakai untuk mengirim email.',
+                'Setelah layanan aktif, catat Service ID dari layanan yang sudah dibuat.',
+                'Masuk ke Email Templates dan buat template baru untuk email aktivasi.',
+                'Gunakan variabel berikut: {{email}}, {{to_name}}, {{name}}, {{project_name}}, {{activation_url}}, {{activation_code}}.',
+                'Simpan template dan catat Template ID.',
+                'Buka menu Account atau API Keys untuk melihat Public Key dan Access Token.',
+                'Di aplikasi, isi field: Service ID, Template ID, Public Key (user_id), Access Token (private key).',
+                'Gunakan tombol Test EmailJS untuk memastikan email terkirim ke alamat uji.',
+              ],
+            ),
+            _section(
+              context,
+              '2. Cloudinary untuk upload foto absensi',
+              [
+                'Buka https://cloudinary.com dan daftar akun.',
+                'Setelah masuk ke dashboard, catat Cloud Name yang muncul di akun Anda.',
+                'Masuk ke Settings > Upload > Upload Presets.',
+                'Buat preset baru dan pilih mode Unsigned untuk memudahkan upload dari aplikasi.',
+                'Simpan preset dan catat nama Upload Preset.',
+                'Di aplikasi, isi field Cloud Name dan Upload Preset sesuai nilai dari Cloudinary.',
+                'Fungsi Cloudinary di aplikasi adalah menyimpan foto bukti absensi dan mengembalikan URL foto.',
+              ],
+            ),
+            _section(
+              context,
+              '3. Poin penting sebelum simpan',
+              [
+                'Pastikan tidak ada spasi berlebih di depan atau belakang nilai yang diinput.',
+                'Template EmailJS harus memiliki variabel yang sama persis dengan yang dipakai di aplikasi.',
+                'Jika pengiriman email gagal, periksa Service ID, Template ID, Public Key, dan Access Token.',
+                'Jika foto gagal upload, periksa Cloud Name, Upload Preset, dan apakah preset dibuat dalam mode Unsigned.',
+                'Setelah semua data benar, klik Simpan pada masing-masing menu.',
+              ],
+            ),
+            _section(
+              context,
+              '4. Contoh pengisian yang benar',
+              [
+                'EmailJS: Service ID = service_xxxxx, Template ID = template_xxxxx, Public Key = xxxxxxxxxxxx, Access Token = xxxxxxxxxxxx.',
+                'Cloudinary: Cloud Name = contohcloud, Upload Preset = absensi_upload.',
+                'Email uji: admin@contoh.com',
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -263,6 +386,17 @@ class _EmailJsSettingsPageState extends State<EmailJsSettingsPage> {
                 ),
               ],
             ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const SetupGuidePage()),
+                );
+              },
+              icon: const Icon(Icons.help_outline),
+              label: const Text('Lihat panduan'),
+            ),
           ],
         ),
       ),
@@ -360,6 +494,17 @@ class _CloudinarySettingsPageState extends State<CloudinarySettingsPage> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Text('Simpan'),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const SetupGuidePage()),
+                );
+              },
+              icon: const Icon(Icons.help_outline),
+              label: const Text('Lihat panduan'),
             ),
           ],
         ),
