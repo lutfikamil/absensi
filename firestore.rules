@@ -15,6 +15,12 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && userData().role == 'owner';
     }
+    
+    function isStaff() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && userData().role == 'staff';
+    }
 
     function isEmployee() {
       return signedIn()
@@ -35,7 +41,7 @@ service cloud.firestore {
         && uid == request.auth.uid
         && request.resource.data.email == request.auth.token.email
         && (
-          request.resource.data.role == 'owner'
+          request.resource.data.role == 'owner' || request.resource.data.role == 'staff'
           || (
             request.resource.data.role == 'karyawan'
             && request.resource.data.karyawanId is string
@@ -45,7 +51,7 @@ service cloud.firestore {
           )
         );
 
-      allow update: if isOwner() || (
+      allow update: if isOwner() || isStaff() || (
         uid == request.auth.uid
         && request.resource.data.role == resource.data.role
         && request.resource.data.karyawanId == resource.data.karyawanId
@@ -99,20 +105,20 @@ service cloud.firestore {
     // Documents here are processed by the Firebase Trigger Email extension.
     // Only an owner can queue an activation email; the extension uses Admin SDK.
     match /mail/{id} {
-      allow create: if isOwner();
+      allow create: if isOwner() || isStaff();
       allow read, update, delete: if false;
     }
     match /laporan_limbah/{id} {
       allow read: if signedIn();
       allow create: if signedIn();
-      allow update: if isOwner();
+      allow update: if isOwner() || isStaff();
       allow delete: if isOwner();
     }
 
     match /laporan_paket/{id} {
       allow read: if signedIn();
       allow create: if signedIn();
-      allow update: if isOwner();
+      allow update: if isOwner() || isStaff();
       allow delete: if isOwner();
     }
   }

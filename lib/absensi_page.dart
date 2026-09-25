@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -340,10 +341,10 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
     final settings = settingsDoc.data() ?? <String, dynamic>{};
 
     final cloudName =
-        (settings['cloud_name'] as String? ?? /*'xcyf8oxc'*/ '').trim();
+        (settings['cloud_name'] as String? ?? /*'xcyf8oxc'*/ 'xcyf8oxc').trim();
     final uploadPreset =
         (settings['cloudinary_upload_preset'] as String? ?? /*'Absensi-mbg'*/
-                '')
+                'Absensi-mbg')
             .trim();
 
     if (cloudName.isEmpty || uploadPreset.isEmpty) {
@@ -415,6 +416,40 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
       final now = DateTime.now();
       final id = '${widget.employee.id}_$_todayKey';
       final ref = FirebaseFirestore.instance.collection('absensi').doc(id);
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid == null) {
+        _message('Tidak ada pengguna yang masuk. Silakan login ulang.');
+        return;
+      }
+
+      final userDoc =
+          await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      final udata = userDoc.data();
+      if (udata == null) {
+        _message('Profil pengguna tidak ditemukan. Silakan login ulang.');
+        return;
+      }
+
+      final role = (udata['role'] as String?)?.trim() ?? '';
+
+      if (role == 'karyawan') {
+        final linkedId = (udata['karyawanId'] as String?)?.trim();
+        if (linkedId == null) {
+          _message(
+              'Akun Anda belum diaktifkan sebagai karyawan. Hubungi owner.');
+          return;
+        }
+        if (linkedId != widget.employee.id) {
+          _message(
+              'Akun Anda tidak terkait dengan data karyawan ini. Periksa tautan aktivasi atau hubungi owner.');
+          return;
+        }
+      } else if (role == 'owner' || role == 'staff') {
+        // pemilik atau staf dapat mengirim/memperbarui absensi untuk karyawan
+      } else {
+        _message('Akun Anda tidak memiliki izin absensi.');
+        return;
+      }
       if (!_isMasuk) {
         // A first check-in has no document to read yet. Reading it first would
         // be denied by the ownership rule because resource.data does not exist.
