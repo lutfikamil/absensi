@@ -11,8 +11,17 @@ import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
-class AbsensiPage extends StatelessWidget {
+class AbsensiPage extends StatefulWidget {
   const AbsensiPage({super.key});
+
+  @override
+  State<AbsensiPage> createState() => _AbsensiPageState();
+}
+
+enum SortOption { namaAsc, namaDesc, jabatanAsc, jabatanDesc }
+
+class _AbsensiPageState extends State<AbsensiPage> {
+  SortOption _sort = SortOption.namaAsc;
 
   Future<void> openAbsensiForm(
     BuildContext context,
@@ -29,10 +38,10 @@ class AbsensiPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      // Get active employees and sort client-side based on selected option
       stream: FirebaseFirestore.instance
           .collection('karyawan')
           .where('status', isEqualTo: 'aktif')
-          .orderBy('nama')
           .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
@@ -41,91 +50,161 @@ class AbsensiPage extends StatelessWidget {
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
-        final docs = snapshot.data!.docs;
+        final docs = [...snapshot.data!.docs];
+
+        // Sort client-side according to selected option
+        docs.sort((a, b) {
+          final ad = a.data();
+          final bd = b.data();
+          String aVal() {
+            switch (_sort) {
+              case SortOption.namaAsc:
+              case SortOption.namaDesc:
+                return (ad['nama'] ?? '').toString();
+              case SortOption.jabatanAsc:
+              case SortOption.jabatanDesc:
+                return (ad['jabatan'] ?? '').toString();
+            }
+          }
+
+          String bVal() {
+            switch (_sort) {
+              case SortOption.namaAsc:
+              case SortOption.namaDesc:
+                return (bd['nama'] ?? '').toString();
+              case SortOption.jabatanAsc:
+              case SortOption.jabatanDesc:
+                return (bd['jabatan'] ?? '').toString();
+            }
+          }
+
+          final cmp = aVal().toLowerCase().compareTo(bVal().toLowerCase());
+          if (_sort == SortOption.namaDesc || _sort == SortOption.jabatanDesc) {
+            return -cmp;
+          }
+          return cmp;
+        });
+
+        Widget sortControls() {
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                const Text('Urutkan:'),
+                const SizedBox(width: 12),
+                DropdownButton<SortOption>(
+                  value: _sort,
+                  onChanged: (v) {
+                    if (v != null) setState(() => _sort = v);
+                  },
+                  items: const [
+                    DropdownMenuItem(
+                        value: SortOption.namaAsc, child: Text('Nama A–Z')),
+                    DropdownMenuItem(
+                        value: SortOption.namaDesc, child: Text('Nama Z–A')),
+                    DropdownMenuItem(
+                        value: SortOption.jabatanAsc,
+                        child: Text('Jabatan A–Z')),
+                    DropdownMenuItem(
+                        value: SortOption.jabatanDesc,
+                        child: Text('Jabatan Z–A')),
+                  ],
+                ),
+              ],
+            ),
+          );
+        }
+
+        // show sort controls above the list
         if (docs.isEmpty) {
           return const Center(
               child: Text('Tambahkan karyawan terlebih dahulu.'));
         }
 
-        return ListView.builder(
-          padding: const EdgeInsets.all(12),
-          itemCount: docs.length,
-          itemBuilder: (context, i) {
-            final employee = docs[i];
-            final data = employee.data();
-            return Card(
-              child: ListTile(
-                title: Text(data['nama'] ?? '-'),
-                subtitle: Text(
-                    '${data['jabatan'] ?? '-'}\nFoto dan lokasi GPS wajib dilampirkan.'),
-                isThreeLine: true,
-                trailing: FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                  future: FirebaseFirestore.instance
-                      .collection('absensi')
-                      .doc(
-                          '${employee.id}_${DateFormat('yyyy-MM-dd').format(DateTime.now())}')
-                      .get(),
-                  builder: (context, snap) {
-                    // While loading, show small placeholders
-                    if (snap.connectionState == ConnectionState.waiting) {
-                      return Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: const [
-                          SizedBox(
-                            width: 36,
-                            height: 36,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+        return Column(children: [
+          sortControls(),
+          Expanded(
+              child: ListView.builder(
+            padding: const EdgeInsets.all(12),
+            itemCount: docs.length,
+            itemBuilder: (context, i) {
+              final employee = docs[i];
+              final data = employee.data();
+              return Card(
+                child: ListTile(
+                  title: Text(data['nama'] ?? '-'),
+                  subtitle: Text(
+                      '${data['jabatan'] ?? '-'}\nFoto dan lokasi GPS wajib dilampirkan.'),
+                  isThreeLine: true,
+                  trailing:
+                      FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                    future: FirebaseFirestore.instance
+                        .collection('absensi')
+                        .doc(
+                            '${employee.id}_${DateFormat('yyyy-MM-dd').format(DateTime.now())}')
+                        .get(),
+                    builder: (context, snap) {
+                      // While loading, show small placeholders
+                      if (snap.connectionState == ConnectionState.waiting) {
+                        return Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: const [
+                            SizedBox(
+                              width: 36,
+                              height: 36,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            SizedBox(width: 8),
+                            SizedBox(
+                              width: 36,
+                              height: 36,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          ],
+                        );
+                      }
+
+                      final doc = snap.data;
+                      final already = doc?.exists ?? false;
+                      final jamPulangSet = doc?.data()?['jamPulang'] != null;
+
+                      final canMasuk = !already;
+                      final canPulang = already && !jamPulangSet;
+
+                      return Wrap(
+                        spacing: 4,
+                        children: [
+                          IconButton(
+                            tooltip: 'Absen masuk',
+                            onPressed: canMasuk
+                                ? () => openAbsensiForm(
+                                    context, employee, AttendanceType.masuk)
+                                : null,
+                            icon: Icon(
+                              Icons.login,
+                              color: canMasuk ? Colors.blue : Colors.grey,
+                            ),
                           ),
-                          SizedBox(width: 8),
-                          SizedBox(
-                            width: 36,
-                            height: 36,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                          IconButton(
+                            tooltip: 'Absen pulang',
+                            onPressed: canPulang
+                                ? () => openAbsensiForm(
+                                    context, employee, AttendanceType.pulang)
+                                : null,
+                            icon: Icon(
+                              Icons.logout,
+                              color: canPulang ? Colors.blue : Colors.grey,
+                            ),
                           ),
                         ],
                       );
-                    }
-
-                    final doc = snap.data;
-                    final already = doc?.exists ?? false;
-                    final jamPulangSet = doc?.data()?['jamPulang'] != null;
-
-                    final canMasuk = !already;
-                    final canPulang = already && !jamPulangSet;
-
-                    return Wrap(
-                      spacing: 4,
-                      children: [
-                        IconButton(
-                          tooltip: 'Absen masuk',
-                          onPressed: canMasuk
-                              ? () => openAbsensiForm(
-                                  context, employee, AttendanceType.masuk)
-                              : null,
-                          icon: Icon(
-                            Icons.login,
-                            color: canMasuk ? Colors.blue : Colors.grey,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Absen pulang',
-                          onPressed: canPulang
-                              ? () => openAbsensiForm(
-                                  context, employee, AttendanceType.pulang)
-                              : null,
-                          icon: Icon(
-                            Icons.logout,
-                            color: canPulang ? Colors.blue : Colors.grey,
-                          ),
-                        ),
-                      ],
-                    );
-                  },
+                    },
+                  ),
                 ),
-              ),
-            );
-          },
-        );
+              );
+            },
+          ))
+        ]);
       },
     );
   }

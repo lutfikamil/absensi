@@ -129,7 +129,7 @@ class _RiwayatPageState extends State<RiwayatPage> {
                   final d = docs[i].data();
                   return Card(
                     margin:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     child: ListTile(
                       onTap: () => showEvidence(d),
                       leading: const CircleAvatar(
@@ -139,12 +139,18 @@ class _RiwayatPageState extends State<RiwayatPage> {
                       subtitle: Text(
                         'Masuk: ${formatTime(d['jamMasuk'])}  •  Pulang: ${formatTime(d['jamPulang'])}',
                       ),
-                      trailing: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Chip(label: Text(d['status'] ?? '-')),
-                          const Text('Bukti', style: TextStyle(fontSize: 11)),
-                        ],
+                      trailing: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 120),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Flexible(
+                                child: Chip(label: Text(d['status'] ?? '-'))),
+                            const SizedBox(height: 4),
+                            const Text('Bukti', style: TextStyle(fontSize: 11)),
+                          ],
+                        ),
                       ),
                     ),
                   );

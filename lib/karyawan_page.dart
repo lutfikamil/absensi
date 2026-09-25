@@ -1,12 +1,169 @@
 import 'dart:async';
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:excel/excel.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import 'activation_email.dart';
 import 'laporan_page.dart';
 
-class KaryawanPage extends StatelessWidget {
+class KaryawanPage extends StatefulWidget {
   const KaryawanPage({super.key});
+
+  @override
+  State<KaryawanPage> createState() => _KaryawanPageState();
+}
+
+class _KaryawanPageState extends State<KaryawanPage> {
+  bool _processing = false;
+
+  Future<String> _createExcel(
+      List<DocumentSnapshot<Map<String, dynamic>>> docs) async {
+    final excelLib = Excel.createExcel();
+    final sheet = excelLib['Karyawan'];
+
+    // Header using cell assignments
+    final headers = [
+      'ID',
+      'Nama',
+      'Email',
+      'NoHp',
+      'Jabatan',
+      'Gaji',
+      'Status'
+    ];
+    String colLetter(int col) {
+      var s = '';
+      var n = col + 1;
+      while (n > 0) {
+        final rem = (n - 1) % 26;
+        s = String.fromCharCode(65 + rem) + s;
+        n = (n - 1) ~/ 26;
+      }
+      return s;
+    }
+
+    for (var c = 0; c < headers.length; c++) {
+      final cell = '${colLetter(c)}1';
+      sheet.cell(CellIndex.indexByString(cell)).value =
+          TextCellValue(headers[c]);
+    }
+
+    for (var r = 0; r < docs.length; r++) {
+      final d = docs[r];
+      final data = d.data() ?? <String, dynamic>{};
+      final values = [
+        d.id,
+        data['nama'] ?? '',
+        data['email'] ?? '',
+        data['noHp'] ?? '',
+        data['jabatan'] ?? '',
+        data['gaji']?.toString() ?? '',
+        data['status'] ?? '',
+      ];
+      for (var c = 0; c < values.length; c++) {
+        final cell = '${colLetter(c)}${r + 2}';
+        sheet.cell(CellIndex.indexByString(cell)).value =
+            TextCellValue(values[c].toString());
+      }
+    }
+
+    final bytes = excelLib.save();
+    if (bytes == null) throw StateError('Gagal membuat file Excel.');
+    final dir = await getTemporaryDirectory();
+    final file = File(
+        '${dir.path}/karyawan_${DateTime.now().millisecondsSinceEpoch}.xlsx');
+    await file.writeAsBytes(bytes);
+    return file.path;
+  }
+
+  Future<void> _exportExcel(BuildContext context) async {
+    setState(() => _processing = true);
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('karyawan')
+          .orderBy('nama')
+          .get();
+      final path = await _createExcel(snapshot.docs);
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(path)],
+          text: 'Export data karyawan',
+        ),
+      );
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Export gagal: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _processing = false);
+    }
+  }
+
+  Future<void> _importExcel(BuildContext context) async {
+    setState(() => _processing = true);
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['xlsx', 'xls'],
+      );
+      if (result == null || result.files.isEmpty) return;
+      final file = result.files.first;
+      final bytes = file.bytes ?? await File(file.path!).readAsBytes();
+      final excelLib = Excel.decodeBytes(bytes);
+      final sheet = excelLib.tables[excelLib.tables.keys.first];
+      if (sheet == null) throw StateError('Sheet tidak ditemukan.');
+
+      final batch = FirebaseFirestore.instance.batch();
+      for (var i = 1; i < sheet.maxRows; i++) {
+        final row = sheet.row(i);
+        if (row.isEmpty) continue;
+        final id = row.isNotEmpty ? row[0]?.value?.toString() ?? '' : '';
+        final nama = row.length > 1 ? row[1]?.value?.toString() ?? '' : '';
+        final email = row.length > 2 ? row[2]?.value?.toString() ?? '' : '';
+        final noHp = row.length > 3 ? row[3]?.value?.toString() ?? '' : '';
+        final jabatan = row.length > 4 ? row[4]?.value?.toString() ?? '' : '';
+        final gaji = row.length > 5
+            ? double.tryParse(row[5]?.value?.toString() ?? '') ?? 0
+            : 0;
+        final status =
+            row.length > 6 ? row[6]?.value?.toString() ?? 'aktif' : 'aktif';
+
+        final ref = id.isNotEmpty
+            ? FirebaseFirestore.instance.collection('karyawan').doc(id)
+            : FirebaseFirestore.instance.collection('karyawan').doc();
+        batch.set(
+            ref,
+            {
+              'nama': nama,
+              'email': email,
+              'noHp': noHp,
+              'jabatan': jabatan,
+              'gaji': gaji,
+              'status': status,
+              'updatedAt': FieldValue.serverTimestamp(),
+            },
+            SetOptions(merge: true));
+      }
+      await batch.commit();
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Import selesai')));
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Import gagal: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _processing = false);
+    }
+  }
 
   Future<void> openForm(BuildContext context,
       [DocumentSnapshot<Map<String, dynamic>>? doc]) async {
@@ -16,7 +173,7 @@ class KaryawanPage extends StatelessWidget {
     );
   }
 
-  Future<void> deactivate(
+  Future<void> toggleStatus(
       BuildContext context, DocumentSnapshot<Map<String, dynamic>> doc) async {
     final current = (doc.data()?['status'] ?? 'aktif') == 'aktif';
     await doc.reference.update({'status': current ? 'nonaktif' : 'aktif'});
@@ -25,6 +182,21 @@ class KaryawanPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(
+        title: const Text('Karyawan'),
+        actions: [
+          IconButton(
+            tooltip: 'Import dari Excel',
+            onPressed: _processing ? null : () => _importExcel(context),
+            icon: const Icon(Icons.file_upload),
+          ),
+          IconButton(
+            tooltip: 'Export ke Excel',
+            onPressed: _processing ? null : () => _exportExcel(context),
+            icon: const Icon(Icons.file_download),
+          ),
+        ],
+      ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance
             .collection('karyawan')
@@ -65,7 +237,7 @@ class KaryawanPage extends StatelessWidget {
                   trailing: PopupMenuButton<String>(
                     onSelected: (value) async {
                       if (value == 'edit') openForm(context, d);
-                      if (value == 'status') deactivate(context, d);
+                      if (value == 'status') toggleStatus(context, d);
                       if (value == 'sendActivation') {
                         await sendActivationLink(context, d);
                       }

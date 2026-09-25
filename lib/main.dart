@@ -29,7 +29,15 @@ class AbsensiApp extends StatelessWidget {
       title: 'Absensi Relawan',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color.fromARGB(255, 3, 109, 248),
+        ),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color.fromARGB(255, 3, 109, 248),
+          foregroundColor: Colors.white,
+          elevation: 2,
+          centerTitle: false,
+        ),
         useMaterial3: true,
       ),
       home: const AuthGate(),
