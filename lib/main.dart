@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'firebase_options.dart';
+import 'access_roles.dart';
 import 'login_page.dart';
 import 'register_page.dart';
 import 'home_page.dart';
@@ -81,7 +82,8 @@ class AuthGate extends StatelessWidget {
                   body: Center(child: CircularProgressIndicator()));
             }
             final data = profile.data!.data();
-            if (data?['role'] == 'karyawan' && data?['karyawanId'] is String) {
+            if (isSelfAttendanceRole(data?['role'] as String?) &&
+                data?['karyawanId'] is String) {
               return EmployeeHomePage(
                   karyawanId: data!['karyawanId'] as String);
             }
