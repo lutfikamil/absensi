@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:excel/excel.dart' as excel;
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
@@ -55,6 +56,25 @@ const List<String> detailLaporanHeaders = [
   'Jam Masuk',
   'Jam Keluar',
   'Lokasi',
+];
+
+const List<String> laporanLimbahHeaders = [
+  'No',
+  'Tanggal',
+  'Nama',
+  'Limbah Nasi (kg)',
+  'Limbah Lauk (kg)',
+  'Limbah Sayur (kg)',
+  'Total Limbah',
+];
+
+const List<String> laporanPaketHeaders = [
+  'No',
+  'Tanggal',
+  'Nama',
+  'Kurang',
+  'Lebih',
+  'Keterangan',
 ];
 
 List<Map<String, dynamic>> _filterEmployees({
@@ -440,10 +460,12 @@ class _AttendanceEditDialogState extends State<AttendanceEditDialog> {
           SnackBar(content: Text(e.message)),
         );
       }
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint('Gagal memuat data laporan: $e');
+      debugPrintStack(stackTrace: st);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gagal menyimpan koreksi absensi.')),
+          const SnackBar(content: Text('Gagal memuat data laporan.')),
         );
       }
     } finally {
@@ -543,6 +565,8 @@ class _LaporanPageState extends State<LaporanPage> {
   bool _exporting = false;
   List<Map<String, dynamic>> _employees = [];
   List<Map<String, dynamic>> _attendance = [];
+  List<Map<String, dynamic>> _laporanLimbah = [];
+  List<Map<String, dynamic>> _laporanPaket = [];
   final TextEditingController _searchController = TextEditingController();
   String? _selectedJabatanFilter = 'Semua';
   DateTime? _startDate;
@@ -565,6 +589,14 @@ class _LaporanPageState extends State<LaporanPage> {
           .collection('absensi')
           .orderBy('tanggal', descending: true)
           .get();
+      final limbahSnapshots = await FirebaseFirestore.instance
+          .collection('laporan_limbah')
+          .orderBy('tanggal', descending: true)
+          .get();
+      final paketSnapshots = await FirebaseFirestore.instance
+          .collection('laporan_paket')
+          .orderBy('tanggal', descending: true)
+          .get();
 
       setState(() {
         _employees = employeeSnapshots.docs
@@ -573,8 +605,17 @@ class _LaporanPageState extends State<LaporanPage> {
         _attendance = attendanceSnapshots.docs
             .map((doc) => {'id': doc.id, ...doc.data()})
             .toList();
+        _laporanLimbah = limbahSnapshots.docs
+            .map((doc) => {'id': doc.id, ...doc.data()})
+            .toList();
+        _laporanPaket = paketSnapshots.docs
+            .map((doc) => {'id': doc.id, ...doc.data()})
+            .toList();
       });
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint('Gagal memuat data laporan: $e');
+      debugPrintStack(stackTrace: st);
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Gagal memuat data laporan.')),
@@ -668,22 +709,336 @@ class _LaporanPageState extends State<LaporanPage> {
     }
   }
 
+  Future<String> _resolveCurrentReporterName() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      return 'Admin';
+    }
+
+    try {
+      final userDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
+      final userData = userDoc.data();
+      final karyawanId = (userData?['karyawanId'] ?? '').toString();
+
+      if (karyawanId.isNotEmpty) {
+        final karyawanDoc = await FirebaseFirestore.instance
+            .collection('karyawan')
+            .doc(karyawanId)
+            .get();
+        final karyawanName = (karyawanDoc.data()?['nama'] ?? '').toString();
+        if (karyawanName.isNotEmpty) {
+          return karyawanName;
+        }
+      }
+
+      final nameFromProfile =
+          (userData?['nama'] ?? user.displayName ?? '').toString();
+      if (nameFromProfile.isNotEmpty) {
+        return nameFromProfile;
+      }
+
+      final emailPrefix = user.email?.split('@').first ?? 'Admin';
+      return emailPrefix;
+    } catch (_) {
+      final fallbackName =
+          user.displayName ?? user.email?.split('@').first ?? 'Admin';
+      return fallbackName;
+    }
+  }
+
+  Future<void> _openLimbahForm() async {
+    final formKey = GlobalKey<FormState>();
+    final tanggalController = TextEditingController(
+      text: DateFormat('yyyy-MM-dd').format(DateTime.now()),
+    );
+    final nasiController = TextEditingController();
+    final laukController = TextEditingController();
+    final sayurController = TextEditingController();
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final dialogContext = context;
+    final autoName = await _resolveCurrentReporterName();
+
+    if (!dialogContext.mounted) return;
+    final result = await showDialog<bool>(
+      context: dialogContext,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Laporan Limbah Makanan'),
+          content: Form(
+            key: formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    initialValue: autoName,
+                    readOnly: true,
+                    decoration: const InputDecoration(labelText: 'Nama'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: tanggalController,
+                    readOnly: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Tanggal',
+                      suffixIcon: Icon(Icons.calendar_today_outlined),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: nasiController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration:
+                        const InputDecoration(labelText: 'Limbah nasi (kg)'),
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Limbah nasi wajib diisi';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: laukController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration:
+                        const InputDecoration(labelText: 'Limbah lauk (kg)'),
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Limbah lauk wajib diisi';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: sayurController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration:
+                        const InputDecoration(labelText: 'Limbah sayur (kg)'),
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Limbah sayur wajib diisi';
+                      }
+                      return null;
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (formKey.currentState!.validate()) {
+                  Navigator.pop(context, true);
+                }
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (result != true) return;
+
+    try {
+      final sekarang = DateTime.now();
+      final tanggal = DateTime.parse(tanggalController.text);
+      final limbahNasi =
+          double.tryParse(nasiController.text.replaceAll(',', '.')) ?? 0;
+      final limbahLauk =
+          double.tryParse(laukController.text.replaceAll(',', '.')) ?? 0;
+      final limbahSayur =
+          double.tryParse(sayurController.text.replaceAll(',', '.')) ?? 0;
+      final totalLimbah = limbahNasi + limbahLauk + limbahSayur;
+      final nama = await _resolveCurrentReporterName();
+
+      final doc = {
+        'tanggal': Timestamp.fromDate(tanggal),
+        'nama': nama,
+        'limbahNasi': limbahNasi,
+        'limbahLauk': limbahLauk,
+        'limbahSayur': limbahSayur,
+        'totalLimbah': totalLimbah,
+        'createdAt': Timestamp.fromDate(sekarang),
+        'updatedAt': Timestamp.fromDate(sekarang),
+      };
+
+      await FirebaseFirestore.instance.collection('laporan_limbah').add(doc);
+      await _loadData();
+
+      if (!mounted) return;
+      messenger?.showSnackBar(
+        const SnackBar(content: Text('Laporan limbah berhasil disimpan.')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      messenger?.showSnackBar(
+        const SnackBar(content: Text('Gagal menyimpan laporan limbah.')),
+      );
+    }
+  }
+
+  Future<void> _openPaketForm() async {
+    final formKey = GlobalKey<FormState>();
+    final tanggalController = TextEditingController(
+      text: DateFormat('yyyy-MM-dd').format(DateTime.now()),
+    );
+    final kurangController = TextEditingController();
+    final lebihController = TextEditingController();
+    final keteranganController = TextEditingController();
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final dialogContext = context;
+    final autoName = await _resolveCurrentReporterName();
+
+    if (!dialogContext.mounted) return;
+    final result = await showDialog<bool>(
+      context: dialogContext,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Laporan Paket Makanan'),
+          content: Form(
+            key: formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    initialValue: autoName,
+                    readOnly: true,
+                    decoration: const InputDecoration(labelText: 'Nama'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: tanggalController,
+                    readOnly: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Tanggal',
+                      suffixIcon: Icon(Icons.calendar_today_outlined),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: kurangController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(labelText: 'Kurang'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: lebihController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(labelText: 'Lebih'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: keteranganController,
+                    maxLines: 3,
+                    decoration: const InputDecoration(labelText: 'Keterangan'),
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Keterangan wajib diisi';
+                      }
+                      return null;
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (formKey.currentState!.validate()) {
+                  Navigator.pop(context, true);
+                }
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (result != true) return;
+
+    try {
+      final sekarang = DateTime.now();
+      final tanggal = DateTime.parse(tanggalController.text);
+      final kurang =
+          double.tryParse(kurangController.text.replaceAll(',', '.')) ?? 0;
+      final lebih =
+          double.tryParse(lebihController.text.replaceAll(',', '.')) ?? 0;
+      final keterangan = keteranganController.text.trim();
+      final nama = await _resolveCurrentReporterName();
+
+      if ((kurang == 0 && lebih == 0) || keterangan.isEmpty) {
+        throw StateError(
+            'Harus ada data kurang atau lebih beserta keterangan.');
+      }
+
+      final doc = {
+        'tanggal': Timestamp.fromDate(tanggal),
+        'nama': nama,
+        'kurang': kurang,
+        'lebih': lebih,
+        'keterangan': keterangan,
+        'createdAt': Timestamp.fromDate(sekarang),
+        'updatedAt': Timestamp.fromDate(sekarang),
+      };
+
+      await FirebaseFirestore.instance.collection('laporan_paket').add(doc);
+      await _loadData();
+
+      if (!mounted) return;
+      messenger?.showSnackBar(
+        const SnackBar(content: Text('Laporan paket berhasil disimpan.')),
+      );
+    } catch (e, st) {
+      debugPrint('Gagal menyimpan laporan paket: $e');
+      debugPrintStack(stackTrace: st);
+      if (!mounted) return;
+      messenger?.showSnackBar(
+        const SnackBar(content: Text('Gagal menyimpan laporan paket.')),
+      );
+    }
+  }
+
   Future<void> _openAttendanceEditor(String attendanceId) async {
     final item = _attendance.firstWhere(
       (entry) => (entry['id'] ?? '').toString() == attendanceId,
       orElse: () => <String, dynamic>{},
     );
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final dialogContext = context;
 
     if (item.isEmpty) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger?.showSnackBar(
         const SnackBar(content: Text('Data absensi tidak ditemukan.')),
       );
       return;
     }
 
     await showDialog<void>(
-      context: context,
+      context: dialogContext,
       builder: (_) =>
           AttendanceEditDialog(attendanceId: attendanceId, data: item),
     );
@@ -793,8 +1148,60 @@ class _LaporanPageState extends State<LaporanPage> {
 
     final primaryColor = Theme.of(context).primaryColor;
 
+    final limbahRows = _laporanLimbah.asMap().entries.map((entry) {
+      final index = entry.key;
+      final item = entry.value;
+      final tanggal =
+          (item['tanggal'] as Timestamp?)?.toDate() ?? DateTime.now();
+      final nasi = (item['limbahNasi'] is num)
+          ? (item['limbahNasi'] as num).toDouble()
+          : double.tryParse((item['limbahNasi'] ?? '0').toString()) ?? 0.0;
+      final lauk = (item['limbahLauk'] is num)
+          ? (item['limbahLauk'] as num).toDouble()
+          : double.tryParse((item['limbahLauk'] ?? '0').toString()) ?? 0.0;
+      final sayur = (item['limbahSayur'] is num)
+          ? (item['limbahSayur'] as num).toDouble()
+          : double.tryParse((item['limbahSayur'] ?? '0').toString()) ?? 0.0;
+      final total = (item['totalLimbah'] is num)
+          ? (item['totalLimbah'] as num).toDouble()
+          : nasi + lauk + sayur;
+
+      return [
+        index + 1,
+        tanggal,
+        (item['nama'] ?? '-').toString(),
+        nasi,
+        lauk,
+        sayur,
+        total,
+      ];
+    }).toList();
+
+    final paketRows = _laporanPaket.asMap().entries.map((entry) {
+      final index = entry.key;
+      final item = entry.value;
+      final tanggal =
+          (item['tanggal'] as Timestamp?)?.toDate() ?? DateTime.now();
+      final kurang = (item['kurang'] is num)
+          ? (item['kurang'] as num).toDouble()
+          : double.tryParse((item['kurang'] ?? '0').toString()) ?? 0.0;
+      final lebih = (item['lebih'] is num)
+          ? (item['lebih'] as num).toDouble()
+          : double.tryParse((item['lebih'] ?? '0').toString()) ?? 0.0;
+      final keterangan = (item['keterangan'] ?? '-').toString();
+
+      return [
+        index + 1,
+        tanggal,
+        (item['nama'] ?? '-').toString(),
+        kurang,
+        lebih,
+        keterangan,
+      ];
+    }).toList();
+
     return DefaultTabController(
-      length: 2,
+      length: 4,
       child: Scaffold(
         backgroundColor: Colors.grey.shade50,
         appBar: AppBar(
@@ -819,6 +1226,8 @@ class _LaporanPageState extends State<LaporanPage> {
             tabs: const [
               Tab(text: 'Laporan Global'),
               Tab(text: 'Laporan Detail'),
+              Tab(text: 'Laporan Limbah'),
+              Tab(text: 'Laporan Paket'),
             ],
           ),
         ),
@@ -929,6 +1338,116 @@ class _LaporanPageState extends State<LaporanPage> {
                             const SizedBox(height: 12),
                             _buildTable(detailHeaders, detailRows,
                                 actionIds: detailIds),
+                          ],
+                        ),
+                      ),
+                      SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                onPressed: _openLimbahForm,
+                                icon: const Icon(Icons.report_problem_outlined),
+                                label: const Text('Tambah laporan limbah'),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            if (limbahRows.isNotEmpty)
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border:
+                                      Border.all(color: Colors.grey.shade200),
+                                ),
+                                child: SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: DataTable(
+                                    columns: laporanLimbahHeaders
+                                        .map((header) =>
+                                            DataColumn(label: Text(header)))
+                                        .toList(),
+                                    rows: limbahRows
+                                        .map(
+                                          (row) => DataRow(
+                                            cells: row
+                                                .map((value) => DataCell(
+                                                      Text(
+                                                        value is DateTime
+                                                            ? DateFormat(
+                                                                    'dd MMM yyyy',
+                                                                    'id_ID')
+                                                                .format(value)
+                                                            : value.toString(),
+                                                      ),
+                                                    ))
+                                                .toList(),
+                                          ),
+                                        )
+                                        .toList(),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                onPressed: _openPaketForm,
+                                icon: const Icon(Icons.inventory_2_outlined),
+                                label: const Text('Tambah laporan paket'),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            if (paketRows.isNotEmpty)
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border:
+                                      Border.all(color: Colors.grey.shade200),
+                                ),
+                                child: SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: DataTable(
+                                    columns: laporanPaketHeaders
+                                        .map((header) =>
+                                            DataColumn(label: Text(header)))
+                                        .toList(),
+                                    rows: paketRows
+                                        .map(
+                                          (row) => DataRow(
+                                            cells: row
+                                                .map((value) => DataCell(
+                                                      Text(
+                                                        value is DateTime
+                                                            ? DateFormat(
+                                                                    'dd MMM yyyy',
+                                                                    'id_ID')
+                                                                .format(value)
+                                                            : value.toString(),
+                                                      ),
+                                                    ))
+                                                .toList(),
+                                          ),
+                                        )
+                                        .toList(),
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                       ),

@@ -85,5 +85,18 @@ service cloud.firestore {
       allow create: if isOwner();
       allow read, update, delete: if false;
     }
+    match /laporan_limbah/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn();
+      allow update: if isOwner();
+      allow delete: if isOwner();
+    }
+
+    match /laporan_paket/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn();
+      allow update: if isOwner();
+      allow delete: if isOwner();
+    }
   }
 }

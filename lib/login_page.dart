@@ -77,7 +77,15 @@ class _LoginPageState extends State<LoginPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.storefront, size: 60),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(18),
+                      child: Image.asset(
+                        'assets/logo-mbg.png',
+                        width: 90,
+                        height: 90,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
                     const SizedBox(height: 12),
                     Text('Absensi Relawan',
                         style: Theme.of(context).textTheme.headlineMedium),
@@ -131,7 +139,7 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                         );
                       },
-                      child: const Text('Buat akun pemilik usaha'),
+                      child: const Text('Buat akun pemilik absensi'),
                     ),
                     TextButton(
                       onPressed: () {
