@@ -188,57 +188,72 @@ Map<String, dynamic> buildLaporanReport({
   final globalRows = <List<dynamic>>[];
   final detailRows = <List<dynamic>>[];
   final detailIds = <String>[];
-  final sortedEmployees = [...filteredEmployees]..sort((a, b) =>
-      ((a['nama'] ?? '') as String)
-          .toLowerCase()
-          .compareTo(((b['nama'] ?? '') as String).toLowerCase()));
+  final sortedEmployees = [...filteredEmployees]..sort((a, b) {
+  final namaA = (a['nama'] ?? '').toString().toLowerCase();
+  final namaB = (b['nama'] ?? '').toString().toLowerCase();
 
-  for (var i = 0; i < sortedEmployees.length; i++) {
-    final employee = sortedEmployees[i];
-    final employeeId =
-        (employee['id'] ?? employee['karyawanId'] ?? '').toString();
-    final employeeName = (employee['nama'] ?? '-').toString();
-    final jabatan = _normalizeJabatan(
-      employee['jabatan'] ?? employee['devisi'] ?? '-',
-    );
- final records = employeeId.isNotEmpty
-    ? attendanceByEmployee[employeeId] ?? const []
-    : attendanceByEmployee[employeeName] ?? const [];
+  return namaA.compareTo(namaB);
+});
 
-final hadir = records.where((item) {
-  final status = (item['status'] ?? '').toString().trim().toLowerCase();
-  return status == 'hadir' || status == 'ganti';
-}).length;
+for (var i = 0; i < sortedEmployees.length; i++) {
+  final employee = sortedEmployees[i];
 
-final ganti = records.where((item) {
-  final status = (item['status'] ?? '').toString().trim().toLowerCase();
-  return status == 'ganti';
-}).length;
+  final employeeId =
+      (employee['id'] ?? employee['karyawanId'] ?? '').toString();
 
-final absen = records.where((item) {
-  final status = (item['status'] ?? '').toString().trim().toLowerCase();
-  return status == 'absen' ||
-      status == 'alpha' ||
-      status == 'alpa';
-}).length;
+  final employeeName = (employee['nama'] ?? '-').toString();
 
-final gaji = (employee['gaji'] is num)
-    ? (employee['gaji'] as num).toDouble()
-    : double.tryParse((employee['gaji'] ?? '0').toString()) ?? 0.0;
+  final jabatan = _normalizeJabatan(
+    employee['jabatan'] ?? employee['devisi'] ?? '-',
+  );
 
-final totalGaji = hadir * gaji;
+  final records = employeeId.isNotEmpty
+      ? attendanceByEmployee[employeeId] ?? const []
+      : attendanceByEmployee[employeeName] ?? const [];
 
-globalRows.add([
-  i + 1,
-  employeeName,
-  jabatan,
-  hadir,
-  ganti,
-  absen,
-  gaji,
-  totalGaji,
-]);
-  }
+  // Status hadir dan ganti sama-sama dihitung sebagai hadir.
+  final hadir = records.where((item) {
+    final status = (item['status'] ?? '').toString().trim().toLowerCase();
+
+    return status == 'hadir' || status == 'ganti';
+  }).length;
+
+  // Status ganti tetap dihitung terpisah untuk kolom Ganti.
+  final ganti = records.where((item) {
+    final status = (item['status'] ?? '').toString().trim().toLowerCase();
+
+    return status == 'ganti';
+  }).length;
+
+  final absen = records.where((item) {
+    final status = (item['status'] ?? '').toString().trim().toLowerCase();
+
+    return status == 'absen' ||
+        status == 'alpha' ||
+        status == 'alpa';
+  }).length;
+
+  final gaji = employee['gaji'] is num
+      ? (employee['gaji'] as num).toDouble()
+      : double.tryParse(
+            (employee['gaji'] ?? '0').toString().replaceAll(',', ''),
+          ) ??
+          0.0;
+
+  // Gaji dihitung berdasarkan jumlah hadir + ganti.
+  final totalGaji = hadir * gaji;
+
+  globalRows.add([
+    i + 1,
+    employeeName,
+    jabatan,
+    hadir,
+    ganti,
+    absen,
+    gaji,
+    totalGaji,
+  ]);
+}
 
   final sortedAttendance = [...filteredAttendance]..sort((a, b) {
       final first = (a['tanggal'] as Timestamp?)?.toDate() ??
