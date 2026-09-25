@@ -61,14 +61,23 @@ service cloud.firestore {
     }
 
     match /absensi/{id} {
-      allow read: if isOwner() || (isEmployee() && resource.data.karyawanId == userData().karyawanId);
+      // The app checks this document before creating an attendance record. For a
+      // first check-in the document does not exist yet, so resource.data cannot
+      // be used to authorize that read. Attendance document IDs are created as
+      // "<karyawanId>_<yyyy-MM-dd>", therefore authorize an employee by the ID.
+      allow read: if isOwner() || (
+        isEmployee()
+        && id.matches(userData().karyawanId + '_.*')
+      );
       allow create: if isOwner() || (
         isEmployee()
+        && id.matches(userData().karyawanId + '_.*')
         && request.resource.data.karyawanId is string
         && request.resource.data.karyawanId == userData().karyawanId
       );
       allow update: if isOwner() || (
         isEmployee()
+        && id.matches(userData().karyawanId + '_.*')
         && resource.data.karyawanId == userData().karyawanId
         && request.resource.data.karyawanId == resource.data.karyawanId
       );
