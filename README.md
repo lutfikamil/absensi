@@ -1,108 +1,248 @@
-# Lmdigital Absensi — Flutter Tahap 1
+# Absensi Relawan / Absensi Karyawan
 
-Fitur:
-- Login email/password
-- Registrasi pemilik
-- Dashboard
-- Tambah/edit/nonaktifkan karyawan
-- Absen masuk dan pulang dengan foto kamera dan lokasi GPS
+Aplikasi absensi berbasis Flutter dan Firebase untuk mengelola data karyawan, absensi harian, laporan, serta pengaturan usaha. Aplikasi ini mendukung beberapa role pengguna seperti owner, staff, dan karyawan/relawan, dengan fitur absensi yang terintegrasi dengan foto, lokasi GPS, dan laporan otomatis.
+
+## Fitur utama
+
+- Login dan registrasi pengguna
+  - Login menggunakan email dan password
+  - Registrasi akun owner
+  - Alur aktivasi akun karyawan melalui email
+
+- Manajemen karyawan
+  - Tambah data karyawan
+  - Edit data karyawan
+  - Nonaktifkan/aktifkan status karyawan
+  - Mengelola jabatan dan informasi kontak
+
+- Absensi dengan verifikasi
+  - Absen masuk dan pulang
+  - Mengambil foto bukti absensi dari kamera
+  - Mengambil lokasi GPS saat absensi
+  - Validasi data absensi harian
+
+- Dashboard dan monitoring
+  - Ringkasan aktivitas absensi
+  - Tampilan statistik karyawan dan absensi
+  - Informasi status usaha secara umum
+
 - Riwayat absensi
-- Data satu usaha saja
+  - Melihat data absensi per karyawan
+  - Menampilkan status absensi harian
+  - Menyimpan histori ke Firebase Firestore
 
-## 1. Buat project Flutter
+- Laporan
+  - Laporan global absensi
+  - Laporan detail per karyawan
+  - Laporan limbah (misalnya limbah nasi, lauk, sayur)
+  - Laporan paket makanan (kurang/lebih serta keterangan)
+  - Export laporan ke format Excel
 
-Jika ingin memakai project ini sebagai dasar, ekstrak lalu jalankan:
+- Role-based access
+  - Owner: mengelola seluruh data dan pengaturan
+  - Staff: melihat dan mengelola laporan/absensi sesuai kebutuhan operasional
+  - Karyawan/relawan: melakukan absensi dan laporan tugas tertentu yang relevan dengan jabatan
+
+- Pengaturan aplikasi
+  - Pengaturan usaha dan profil aplikasi
+  - Tata kelola data terkait sistem absensi
+
+- Integrasi Firebase
+  - Firebase Authentication
+  - Cloud Firestore
+  - Firebase Storage
+  - Trigger email untuk aktivasi akun
+
+## Teknologi yang digunakan
+
+- Flutter
+- Dart
+- Firebase Authentication
+- Cloud Firestore
+- Firebase Storage
+- Geolocator
+- Google Maps Flutter
+- Image Picker
+- Intl
+- Excel
+
+## Struktur aplikasi
+
+```text
+absensi/
+├── android/                  # Project Android
+├── lib/
+│   ├── main.dart             # Entry point aplikasi
+│   ├── home_page.dart        # Navigasi role owner/staff/employee
+│   ├── dashboard_page.dart   # Dashboard utama
+│   ├── karyawan_page.dart    # Manajemen karyawan
+│   ├── absensi_page.dart     # Halaman absensi
+│   ├── riwayat_page.dart     # Riwayat absensi
+│   ├── laporan_page.dart     # Laporan absensi dan data laporan
+│   ├── laporan_data.dart     # Logika ekspor dan agregasi laporan
+│   ├── laporan_limbah_dialog.dart
+│   ├── laporan_edit_dialog.dart
+│   ├── laporan_paket.dart    # Laporan paket makanan
+│   ├── pengaturan_page.dart  # Pengaturan aplikasi
+│   ├── login_page.dart       # Login
+│   ├── register_page.dart    # Registrasi akun
+│   ├── firebase_options.dart # Konfigurasi Firebase
+│   └── ...
+├── firestore.rules           # Aturan keamanan Firestore
+├── storage.rules             # Aturan keamanan storage
+├── firebase.json             # Konfigurasi Firebase
+├── pubspec.yaml              # Dependensi Flutter
+├── analysis_options.yaml
+├── README.md
+└── ...
+```
+
+## Role pengguna
+
+### Owner
+- Mengelola karyawan
+- Melihat seluruh laporan
+- Mengatur sistem dan akses
+- Mengaktifkan atau menonaktifkan akun karyawan
+
+### Staff
+- Mengawasi absensi dan laporan
+- Mengakses dashboard dan laporan utama
+
+### Karyawan / Relawan
+- Melakukan absensi masuk dan pulang
+- Melihat absensi miliknya sendiri
+- Mengisi laporan yang relevan dengan tugasnya, seperti limbah atau paket makanan sesuai jabatan
+
+## Persyaratan lingkungan
+
+Sebelum menjalankan aplikasi, pastikan sudah terpasang:
+
+- Flutter SDK
+- Dart SDK
+- Firebase CLI
+- Android Studio / emulator atau device Android
+- Akun Firebase aktif
+
+## Cara menjalankan
+
+1. Clone repository:
+
+```bash
+git clone <url-repository>
+cd absensi
+```
+
+2. Install dependency Flutter:
 
 ```bash
 flutter pub get
 ```
 
-## 2. Hubungkan Firebase
-
-Install FlutterFire CLI jika belum ada, lalu dari folder project:
+3. Konfigurasi Firebase:
 
 ```bash
 firebase login
 flutterfire configure
 ```
 
-Pilih project Firebase Anda dan platform yang diperlukan. Perintah tersebut akan menghasilkan `lib/firebase_options.dart`.
+Perintah di atas akan menghasilkan file `lib/firebase_options.dart` sesuai proyek Firebase yang dipilih.
 
-## 3. Firebase Console
-
-Aktifkan:
-- Authentication > Sign-in method > Email/Password
-- Firestore Database
-- Storage (untuk menyimpan foto bukti absensi)
-- Extensions > **Trigger Email** (`firebase/firestore-send-email`) dengan
-  koleksi pemicu bernama `mail` dan penyedia SMTP yang akan mengirim email.
-- Google Maps SDK for Android, lalu buat API key yang dibatasi untuk package
-  `com.lmdigital.absensi`. Ganti `YOUR_GOOGLE_MAPS_API_KEY` pada
-  `android/app/src/main/AndroidManifest.xml` agar peta titik absensi tampil.
-
-Pasang ekstensi tersebut sekali untuk project Firebase, lalu isi kredensial SMTP
-sesuai penyedia email yang digunakan:
-
-```bash
-firebase ext:install firebase/firestore-send-email --project absensi-a82d8
-```
-
-## 4. Rules
-
-Deploy rules Firestore dan Storage dari Firebase CLI. Konfigurasi proyek pada
-`firebase.json` sudah menunjuk ke `firestore.rules`, termasuk izin owner untuk
-membuat dokumen antrean `mail` yang dipakai oleh Trigger Email:
-
-```bash
-firebase init firestore
-firebase deploy --only firestore:rules,storage
-```
-
-Jika muncul `Missing or insufficient permissions` saat menambah karyawan,
-pastikan perintah deploy di atas sudah selesai pada project yang benar dan akun
-yang dipakai aplikasi memiliki profil `users/{uid}` dengan `role: 'owner'`.
-
-## 5. Menjalankan
+4. Jalankan aplikasi:
 
 ```bash
 flutter run
 ```
 
-## Catatan desain akun
+## Setup Firebase
 
-Pada tahap ini registrasi pertama membuat akun `owner`.
+Aktifkan layanan berikut di Firebase Console:
 
-Karyawan dibuat oleh owner sebagai data karyawan. Untuk tahap berikutnya kita bisa menambahkan mekanisme akun/login karyawan yang lebih ketat (misalnya invitation/Cloud Functions), tanpa menyimpan password karyawan di Firestore.
+- Authentication
+  - Sign-in method: Email/Password
+- Firestore Database
+- Firebase Storage
+- Google Maps SDK untuk Android
+- Trigger Email extension (`firebase/firestore-send-email`) jika diperlukan untuk alur aktivasi email
 
-## Struktur koleksi
+Pastikan juga Anda sudah menambahkan API key Google Maps pada Android manifest apabila fitur lokasi/Google Maps digunakan.
 
-users/{uid}
-  nama, email, role, createdAt
+## Aturan keamanan
 
-karyawan/{id}
-  nama, email, noHp, jabatan, gaji, status, createdAt
+Project ini sudah menyediakan aturan keamanan pada:
 
-absensi/{id}
-  karyawanId, tanggalKey, tanggal, jamMasuk, jamPulang, status, createdAt, updatedAt
-  fotoMasukUrl, lokasiMasuk { latitude, longitude, accuracy, recordedAt }
-  fotoPulangUrl, lokasiPulang { latitude, longitude, accuracy, recordedAt }
+- `firestore.rules`
+- `storage.rules`
 
-`tanggalKey` memakai format YYYY-MM-DD sehingga satu karyawan memiliki satu dokumen absensi per hari.
-Foto masuk dan pulang dikompresi otomatis hingga maksimal 200 KB, lalu disimpan
-di Firebase Storage pada `absensi/{id}/`.
+Untuk menerapkan aturan tersebut ke Firebase, jalankan:
 
-## Absensi mandiri relawan/karyawan
+```bash
+firebase deploy --only firestore:rules,storage
+```
 
-1. Owner menambahkan karyawan **aktif** dengan email yang akan dipakai relawan.
-2. Saat karyawan baru disimpan, aplikasi mengantrikan **link aktivasi** ke email
-   karyawan. Owner juga dapat memilih **Kirim link aktivasi** dari menu karyawan
-   aktif untuk mengirim ulang.
-3. Relawan membuka link dari email. Kode akses dan email akan terisi otomatis,
-   lalu relawan membuat password minimal 6 karakter.
-4. Setelah login, relawan hanya melihat halaman **Absensi Saya** untuk absen masuk/pulang miliknya sendiri. Foto kamera dan lokasi GPS tetap wajib.
+## Struktur data utama
 
-Rules Firestore dan Storage membatasi relawan pada data karyawan serta berkas foto absensinya sendiri.
+### `users/{uid}`
+- `nama`
+- `email`
+- `role`
+- `createdAt`
 
-> Sebelum fitur ini digunakan, pasang dan konfigurasi ekstensi Firebase Trigger
-> Email dengan koleksi `mail`. Ekstensi tersebut yang mengirim dokumen antrean
-> email dari aplikasi ke alamat relawan.
+### `karyawan/{id}`
+- `nama`
+- `email`
+- `noHp`
+- `jabatan`
+- `gaji`
+- `status`
+- `createdAt`
+
+### `absensi/{id}`
+- `karyawanId`
+- `tanggalKey`
+- `tanggal`
+- `jamMasuk`
+- `jamPulang`
+- `status`
+- `fotoMasukUrl`
+- `fotoPulangUrl`
+- `lokasiMasuk`
+- `lokasiPulang`
+- `createdAt`
+- `updatedAt`
+
+### `laporan_limbah/{id}`
+- `tanggal`
+- `nama`
+- `limbahNasi`
+- `limbahLauk`
+- `limbahSayur`
+- `totalLimbah`
+
+### `laporan_paket/{id}`
+- `tanggal`
+- `nama`
+- `kurang`
+- `lebih`
+- `keterangan`
+
+## Alur aktivasi karyawan
+
+1. Owner menambahkan karyawan aktif dengan email yang valid.
+2. Aplikasi mengirim link aktivasi ke email karyawan.
+3. Karyawan membuka link aktivasi, mengisi password, dan login.
+4. Setelah login, karyawan dapat melakukan absensi sesuai perannya.
+
+## Catatan penting
+
+- Pastikan akun Firebase yang dipakai memiliki izin yang cukup untuk deploy rules.
+- Proyek ini menggunakan integrasi Firebase secara langsung, jadi konfigurasi Firebase harus sesuai sebelum dijalankan.
+- Jika terjadi error `permission-denied`, biasanya terkait dengan konfigurasi Firestore rules atau peran akun pengguna yang belum sesuai.
+
+## Lisensi
+
+Aplikasi ini dibuat untuk kebutuhan operasional absensi dan pengelolaan data karyawan di satu usaha/organisasi.
+
+---
+
+Jika Anda mau, saya juga bisa membuat versi README yang lebih formal untuk GitHub, atau versi yang lebih ringkas untuk kebutuhan demo/presentasi.
