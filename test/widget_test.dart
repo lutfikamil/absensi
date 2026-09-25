@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:lmdigital_absensi/access_roles.dart';
 import 'package:lmdigital_absensi/absensi_page.dart';
 import 'package:lmdigital_absensi/laporan_page.dart';
 
@@ -9,6 +10,12 @@ void main() {
   initializeDateFormatting('id_ID');
   test('attendance type distinguishes check-in and check-out', () {
     expect(AttendanceType.masuk, isNot(AttendanceType.pulang));
+  });
+
+  test('both employee role names can use self-service attendance', () {
+    expect(isSelfAttendanceRole('karyawan'), isTrue);
+    expect(isSelfAttendanceRole('relawan'), isTrue);
+    expect(isSelfAttendanceRole('owner'), isFalse);
   });
 
   test('laporan export builds global and detail headers with counts', () {

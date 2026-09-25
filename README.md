@@ -193,6 +193,10 @@ firebase deploy --only firestore:rules,storage
 - `role`
 - `createdAt`
 
+Role absensi mandiri dapat bernilai `karyawan` (nilai untuk akun baru) atau
+`relawan` (nilai lama yang tetap didukung). Keduanya harus memiliki
+`karyawanId` yang menunjuk ke dokumen `karyawan` aktif miliknya.
+
 ### `karyawan/{id}`
 - `nama`
 - `email`

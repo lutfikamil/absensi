@@ -12,6 +12,8 @@ import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
+import 'access_roles.dart';
+
 class AbsensiPage extends StatefulWidget {
   const AbsensiPage({super.key});
 
@@ -430,13 +432,13 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
         return;
       }
 
-      final role = (udata['role'] as String?)?.trim() ?? '';
+      final role = udata['role'] as String?;
 
-      if (role == 'karyawan') {
+      if (isSelfAttendanceRole(role)) {
         final linkedId = (udata['karyawanId'] as String?)?.trim();
         if (linkedId == null) {
           _message(
-              'Akun Anda belum diaktifkan sebagai karyawan. Hubungi owner.');
+              'Akun Anda belum diaktifkan sebagai relawan/karyawan. Hubungi owner.');
           return;
         }
         if (linkedId != widget.employee.id) {

@@ -22,14 +22,16 @@ service cloud.firestore {
         && userData().role == 'staff';
     }
 
-    function isEmployee() {
+    // `relawan` is the legacy name of the self-service employee role. Keep
+    // it authorized so existing volunteer accounts can keep using attendance.
+    function isSelfAttendanceUser() {
       return signedIn()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && userData().role == 'karyawan';
+        && (userData().role == 'karyawan' || userData().role == 'relawan');
     }
 
     function ownsEmployee(id) {
-      return isEmployee() && userData().karyawanId == id;
+      return isSelfAttendanceUser() && userData().karyawanId == id;
     }
 
     match /users/{uid} {
@@ -43,7 +45,7 @@ service cloud.firestore {
         && (
           request.resource.data.role == 'owner' || request.resource.data.role == 'staff'
           || (
-            request.resource.data.role == 'karyawan'
+            (request.resource.data.role == 'karyawan' || request.resource.data.role == 'relawan')
             && request.resource.data.karyawanId is string
             && exists(/databases/$(database)/documents/karyawan/$(request.resource.data.karyawanId))
             && get(/databases/$(database)/documents/karyawan/$(request.resource.data.karyawanId)).data.status == 'aktif'
@@ -70,17 +72,17 @@ service cloud.firestore {
       // A karyawan may only read attendance records that already belong to
       // their linked karyawan document.
       allow read: if isOwner() || (
-        isEmployee()
+        isSelfAttendanceUser()
         && resource.data.karyawanId == userData().karyawanId
       );
       allow create: if isOwner() || (
-        isEmployee()
+        isSelfAttendanceUser()
         && id.matches(userData().karyawanId + '_.*')
         && request.resource.data.karyawanId is string
         && request.resource.data.karyawanId == userData().karyawanId
       );
       allow update: if isOwner() || (
-        isEmployee()
+        isSelfAttendanceUser()
         && id.matches(userData().karyawanId + '_.*')
         && resource.data.karyawanId == userData().karyawanId
         && request.resource.data.karyawanId == resource.data.karyawanId
