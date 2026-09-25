@@ -69,11 +69,13 @@ service cloud.firestore {
       );
       allow create: if isOwner() || (
         isEmployee()
+        && id.matches(userData().karyawanId + '_.*')
         && request.resource.data.karyawanId is string
         && request.resource.data.karyawanId == userData().karyawanId
       );
       allow update: if isOwner() || (
         isEmployee()
+        && id.matches(userData().karyawanId + '_.*')
         && resource.data.karyawanId == userData().karyawanId
         && request.resource.data.karyawanId == resource.data.karyawanId
         // Employees may only complete their own existing check-in; they cannot
