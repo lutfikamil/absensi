@@ -201,36 +201,43 @@ Map<String, dynamic> buildLaporanReport({
     final jabatan = _normalizeJabatan(
       employee['jabatan'] ?? employee['devisi'] ?? '-',
     );
-    final records = employeeId.isNotEmpty
-        ? attendanceByEmployee[employeeId] ?? const []
-        : attendanceByEmployee[employeeName] ?? const [];
+ final records = employeeId.isNotEmpty
+    ? attendanceByEmployee[employeeId] ?? const []
+    : attendanceByEmployee[employeeName] ?? const [];
 
-    final hadir = records.where((item) {
-      final status = (item['status'] ?? '').toString().toLowerCase();
-      return status == 'hadir'|| status == 'ganti';
-    }).length;
-final status = (item['status'] ?? '').toString().toLowerCase();
-      return status == 'ganti';
-    }).length;
-    final absen = records.where((item) {
-      final status = (item['status'] ?? '').toString().toLowerCase();
-      return status == 'absen' || status == 'alpha' || status == 'alpa';
-    }).length;
-    final gaji = (employee['gaji'] is num)
-        ? (employee['gaji'] as num).toDouble()
-        : double.tryParse((employee['gaji'] ?? '0').toString()) ?? 0.0;
-    final totalGaji = hadir * gaji;
+final hadir = records.where((item) {
+  final status = (item['status'] ?? '').toString().trim().toLowerCase();
+  return status == 'hadir' || status == 'ganti';
+}).length;
 
-    globalRows.add([
-      i + 1,
-      employeeName,
-      jabatan,
-      hadir,
-      ganti,
-      absen,
-      gaji,
-      totalGaji,
-    ]);
+final ganti = records.where((item) {
+  final status = (item['status'] ?? '').toString().trim().toLowerCase();
+  return status == 'ganti';
+}).length;
+
+final absen = records.where((item) {
+  final status = (item['status'] ?? '').toString().trim().toLowerCase();
+  return status == 'absen' ||
+      status == 'alpha' ||
+      status == 'alpa';
+}).length;
+
+final gaji = (employee['gaji'] is num)
+    ? (employee['gaji'] as num).toDouble()
+    : double.tryParse((employee['gaji'] ?? '0').toString()) ?? 0.0;
+
+final totalGaji = hadir * gaji;
+
+globalRows.add([
+  i + 1,
+  employeeName,
+  jabatan,
+  hadir,
+  ganti,
+  absen,
+  gaji,
+  totalGaji,
+]);
   }
 
   final sortedAttendance = [...filteredAttendance]..sort((a, b) {
