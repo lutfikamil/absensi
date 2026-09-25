@@ -415,19 +415,18 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
       final now = DateTime.now();
       final id = '${widget.employee.id}_$_todayKey';
       final ref = FirebaseFirestore.instance.collection('absensi').doc(id);
-      final existing = await ref.get().timeout(_networkTimeout);
-
-      if (_isMasuk && existing.exists) {
-        _message('Karyawan sudah absen masuk hari ini.');
-        return;
-      }
-      if (!_isMasuk && !existing.exists) {
-        _message('Belum ada absen masuk hari ini.');
-        return;
-      }
-      if (!_isMasuk && existing.data()?['jamPulang'] != null) {
-        _message('Karyawan sudah absen pulang.');
-        return;
+      if (!_isMasuk) {
+        // A first check-in has no document to read yet. Reading it first would
+        // be denied by the ownership rule because resource.data does not exist.
+        final existing = await ref.get().timeout(_networkTimeout);
+        if (!existing.exists) {
+          _message('Belum ada absen masuk hari ini.');
+          return;
+        }
+        if (existing.data()?['jamPulang'] != null) {
+          _message('Karyawan sudah absen pulang.');
+          return;
+        }
       }
 
       _setSavingStep('Mengompresi foto...');

@@ -61,13 +61,11 @@ service cloud.firestore {
     }
 
     match /absensi/{id} {
-      // The app checks this document before creating an attendance record. For a
-      // first check-in the document does not exist yet, so resource.data cannot
-      // be used to authorize that read. Attendance document IDs are created as
-      // "<karyawanId>_<yyyy-MM-dd>", therefore authorize an employee by the ID.
+      // A karyawan may only read attendance records that already belong to
+      // their linked karyawan document.
       allow read: if isOwner() || (
         isEmployee()
-        && id.matches(userData().karyawanId + '_.*')
+        && resource.data.karyawanId == userData().karyawanId
       );
       allow create: if isOwner() || (
         isEmployee()
@@ -80,6 +78,16 @@ service cloud.firestore {
         && id.matches(userData().karyawanId + '_.*')
         && resource.data.karyawanId == userData().karyawanId
         && request.resource.data.karyawanId == resource.data.karyawanId
+        // Employees may only complete their own existing check-in; they cannot
+        // overwrite check-in data or submit a second check-out.
+        && resource.data.jamPulang == null
+        && request.resource.data.jamPulang != null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'jamPulang',
+          'fotoPulangUrl',
+          'lokasiPulang',
+          'updatedAt'
+        ])
       );
       allow delete: if false;
     }
