@@ -11,6 +11,8 @@ import 'package:share_plus/share_plus.dart';
 import 'activation_email.dart';
 import 'laporan_page.dart';
 
+enum SortOption { namaAsc, namaDesc, jabatanAsc, jabatanDesc }
+
 class KaryawanPage extends StatefulWidget {
   const KaryawanPage({super.key});
 
@@ -20,6 +22,7 @@ class KaryawanPage extends StatefulWidget {
 
 class _KaryawanPageState extends State<KaryawanPage> {
   bool _processing = false;
+  SortOption _sort = SortOption.namaAsc;
 
   Future<String> _createExcel(
       List<DocumentSnapshot<Map<String, dynamic>>> docs) async {
@@ -198,10 +201,7 @@ class _KaryawanPageState extends State<KaryawanPage> {
         ],
       ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance
-            .collection('karyawan')
-            .orderBy('nama')
-            .snapshots(),
+        stream: FirebaseFirestore.instance.collection('karyawan').snapshots(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return Center(child: Text('Error: ${snapshot.error}'));
@@ -209,14 +209,75 @@ class _KaryawanPageState extends State<KaryawanPage> {
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-          final docs = snapshot.data!.docs;
-          if (docs.isEmpty) {
-            return const Center(child: Text('Belum ada karyawan.'));
+          final docs = [...snapshot.data!.docs];
+
+          // Client-side sorting based on selected option
+          docs.sort((a, b) {
+            final ad = a.data();
+            final bd = b.data();
+
+            String aVal() {
+              switch (_sort) {
+                case SortOption.namaAsc:
+                case SortOption.namaDesc:
+                  return (ad['nama'] ?? '').toString();
+                case SortOption.jabatanAsc:
+                case SortOption.jabatanDesc:
+                  return (ad['jabatan'] ?? ad['devisi'] ?? '').toString();
+              }
+              return '';
+            }
+
+            String bVal() {
+              switch (_sort) {
+                case SortOption.namaAsc:
+                case SortOption.namaDesc:
+                  return (bd['nama'] ?? '').toString();
+                case SortOption.jabatanAsc:
+                case SortOption.jabatanDesc:
+                  return (bd['jabatan'] ?? bd['devisi'] ?? '').toString();
+              }
+              return '';
+            }
+
+            final cmp = aVal().toLowerCase().compareTo(bVal().toLowerCase());
+            if (_sort == SortOption.namaDesc || _sort == SortOption.jabatanDesc) return -cmp;
+            return cmp;
+          });
+
+          Widget sortControls() {
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                children: [
+                  const Text('Urutkan:'),
+                  const SizedBox(width: 12),
+                  DropdownButton<SortOption>(
+                    value: _sort,
+                    onChanged: (v) {
+                      if (v != null) setState(() => _sort = v);
+                    },
+                    items: const [
+                      DropdownMenuItem(value: SortOption.namaAsc, child: Text('Nama A–Z')),
+                      DropdownMenuItem(value: SortOption.namaDesc, child: Text('Nama Z–A')),
+                      DropdownMenuItem(value: SortOption.jabatanAsc, child: Text('Divisi A–Z')),
+                      DropdownMenuItem(value: SortOption.jabatanDesc, child: Text('Divisi Z–A')),
+                    ],
+                  ),
+                ],
+              ),
+            );
           }
-          return ListView.builder(
-            padding: const EdgeInsets.all(12),
-            itemCount: docs.length,
-            itemBuilder: (context, i) {
+          if (docs.isEmpty) return const Center(child: Text('Belum ada karyawan.'));
+
+          return Column(
+            children: [
+              sortControls(),
+              Expanded(
+                child: ListView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: docs.length,
+                  itemBuilder: (context, i) {
               final d = docs[i];
               final data = d.data();
               final aktif = data['status'] == 'aktif';
@@ -258,7 +319,7 @@ class _KaryawanPageState extends State<KaryawanPage> {
                 ),
               );
             },
-          );
+              ))]);
         },
       ),
       floatingActionButton: FloatingActionButton.extended(
