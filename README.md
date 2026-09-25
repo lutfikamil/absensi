@@ -180,6 +180,11 @@ Untuk menerapkan aturan tersebut ke Firebase, jalankan:
 firebase deploy --only firestore:rules,storage
 ```
 
+> Setelah deploy versi ini, owner perlu membuka **Pengaturan → Cloudinary**
+> sekali. Aplikasi akan memindahkan Cloud Name dan Upload Preset dari
+> `settings/emailjs` ke `settings/attendance`, sehingga karyawan dapat membaca
+> konfigurasi upload tanpa mendapat akses ke token EmailJS.
+
 ## Struktur data utama
 
 ### `users/{uid}`
@@ -210,6 +215,14 @@ firebase deploy --only firestore:rules,storage
 - `lokasiPulang`
 - `createdAt`
 - `updatedAt`
+
+### `settings/attendance`
+- `cloud_name`
+- `cloudinary_upload_preset`
+
+Dokumen ini dapat dibaca oleh pengguna yang sudah login untuk mengunggah bukti
+absensi. Kredensial EmailJS tetap disimpan terpisah di `settings/emailjs` dan
+hanya dapat dibaca oleh owner.
 
 ### `laporan_limbah/{id}`
 - `tanggal`
