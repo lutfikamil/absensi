@@ -16,6 +16,11 @@ jobs:
         with:
           flutter-version: "stable"
 
+      - name: Check Flutter and Dart versions
+        run: |
+          flutter --version
+          dart --version
+
       - name: Get Packages
         run: flutter pub get
 
