@@ -91,7 +91,8 @@ List<Map<String, dynamic>> _filterEmployees({
     ).toLowerCase();
 
     final matchesQuery = q.isEmpty || nama.contains(q) || jabatan.contains(q);
-    final matchesJabatan = jabatanFilter == null ||
+    final matchesJabatan =
+        jabatanFilter == null ||
         jabatanFilter.isEmpty ||
         jabatanFilter == 'Semua' ||
         jabatan == jabatanFilter.toLowerCase();
@@ -149,7 +150,8 @@ List<Map<String, dynamic>> _filterAttendance({
     ).toLowerCase();
 
     final matchesQuery = q.isEmpty || nama.contains(q) || jabatan.contains(q);
-    final matchesJabatan = jabatanFilter == null ||
+    final matchesJabatan =
+        jabatanFilter == null ||
         jabatanFilter.isEmpty ||
         jabatanFilter == 'Semua' ||
         jabatan == jabatanFilter.toLowerCase();
@@ -199,7 +201,8 @@ Map<String, dynamic> buildLaporanReport({
   final globalRows = <List<dynamic>>[];
   final detailRows = <List<dynamic>>[];
   final detailIds = <String>[];
-  final sortedEmployees = [...filteredEmployees]..sort((a, b) {
+  final sortedEmployees = [...filteredEmployees]
+    ..sort((a, b) {
       final namaA = (a['nama'] ?? '').toString().toLowerCase();
       final namaB = (b['nama'] ?? '').toString().toLowerCase();
 
@@ -207,8 +210,8 @@ Map<String, dynamic> buildLaporanReport({
     });
   for (var i = 0; i < sortedEmployees.length; i++) {
     final employee = sortedEmployees[i];
-    final employeeId =
-        (employee['id'] ?? employee['karyawanId'] ?? '').toString();
+    final employeeId = (employee['id'] ?? employee['karyawanId'] ?? '')
+        .toString();
     final employeeName = (employee['nama'] ?? '-').toString();
     final jabatan = _normalizeJabatan(
       employee['jabatan'] ?? employee['devisi'] ?? '-',
@@ -251,10 +254,13 @@ Map<String, dynamic> buildLaporanReport({
     ]);
   }
 
-  final sortedAttendance = [...filteredAttendance]..sort((a, b) {
-      final first = (a['tanggal'] as Timestamp?)?.toDate() ??
+  final sortedAttendance = [...filteredAttendance]
+    ..sort((a, b) {
+      final first =
+          (a['tanggal'] as Timestamp?)?.toDate() ??
           DateTime.fromMillisecondsSinceEpoch(0);
-      final second = (b['tanggal'] as Timestamp?)?.toDate() ??
+      final second =
+          (b['tanggal'] as Timestamp?)?.toDate() ??
           DateTime.fromMillisecondsSinceEpoch(0);
       return second.compareTo(first);
     });
@@ -276,8 +282,8 @@ Map<String, dynamic> buildLaporanReport({
     final lokasiMap = (item['lokasiMasuk'] is Map)
         ? item['lokasiMasuk'] as Map<String, dynamic>
         : (item['lokasiPulang'] is Map)
-            ? item['lokasiPulang'] as Map<String, dynamic>
-            : <String, dynamic>{};
+        ? item['lokasiPulang'] as Map<String, dynamic>
+        : <String, dynamic>{};
     final latitude = lokasiMap['latitude'];
     final longitude = lokasiMap['longitude'];
     final lokasi = (latitude == null || longitude == null)
@@ -331,8 +337,10 @@ Future<String?> downloadLaporanExcel({
   required List<Map<String, dynamic>> employees,
   required List<Map<String, dynamic>> attendance,
 }) async {
-  final report =
-      buildLaporanReport(employees: employees, attendance: attendance);
+  final report = buildLaporanReport(
+    employees: employees,
+    attendance: attendance,
+  );
   final excelFile = excel.Excel.createExcel();
 
   final globalSheet = excelFile['Laporan Global'];
@@ -468,9 +476,9 @@ class _AttendanceEditDialogState extends State<AttendanceEditDialog> {
       }
     } on FormatException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
       }
     } catch (e, st) {
       debugPrint('Gagal memuat data laporan: $e');
@@ -509,9 +517,7 @@ class _AttendanceEditDialogState extends State<AttendanceEditDialog> {
               initialValue: _allowedStatuses.contains(_status.toLowerCase())
                   ? _status.toLowerCase()
                   : 'hadir',
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(),
-              ),
+              decoration: const InputDecoration(border: OutlineInputBorder()),
               items: _allowedStatuses
                   .map(
                     (value) => DropdownMenuItem<String>(
@@ -707,9 +713,9 @@ class _LaporanPageState extends State<LaporanPage> {
         return;
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('File Excel tersimpan: $result')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('File Excel tersimpan: $result')));
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -746,8 +752,8 @@ class _LaporanPageState extends State<LaporanPage> {
         }
       }
 
-      final nameFromProfile =
-          (userData?['nama'] ?? user.displayName ?? '').toString();
+      final nameFromProfile = (userData?['nama'] ?? user.displayName ?? '')
+          .toString();
       if (nameFromProfile.isNotEmpty) {
         return nameFromProfile;
       }
@@ -802,10 +808,12 @@ class _LaporanPageState extends State<LaporanPage> {
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: nasiController,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration:
-                        const InputDecoration(labelText: 'Limbah nasi (kg)'),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Limbah nasi (kg)',
+                    ),
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
                         return 'Limbah nasi wajib diisi';
@@ -816,10 +824,12 @@ class _LaporanPageState extends State<LaporanPage> {
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: laukController,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration:
-                        const InputDecoration(labelText: 'Limbah lauk (kg)'),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Limbah lauk (kg)',
+                    ),
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
                         return 'Limbah lauk wajib diisi';
@@ -830,10 +840,12 @@ class _LaporanPageState extends State<LaporanPage> {
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: sayurController,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration:
-                        const InputDecoration(labelText: 'Limbah sayur (kg)'),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Limbah sayur (kg)',
+                    ),
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
                         return 'Limbah sayur wajib diisi';
@@ -944,15 +956,17 @@ class _LaporanPageState extends State<LaporanPage> {
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: kurangController,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: const InputDecoration(labelText: 'Kurang'),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: lebihController,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: const InputDecoration(labelText: 'Lebih'),
                   ),
                   const SizedBox(height: 12),
@@ -1003,7 +1017,8 @@ class _LaporanPageState extends State<LaporanPage> {
 
       if ((kurang == 0 && lebih == 0) || keterangan.isEmpty) {
         throw StateError(
-            'Harus ada data kurang atau lebih beserta keterangan.');
+          'Harus ada data kurang atau lebih beserta keterangan.',
+        );
       }
 
       final doc = {
@@ -1096,8 +1111,9 @@ class _LaporanPageState extends State<LaporanPage> {
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: ConstrainedBox(
-          constraints:
-              BoxConstraints(minWidth: MediaQuery.of(context).size.width - 64),
+          constraints: BoxConstraints(
+            minWidth: MediaQuery.of(context).size.width - 64,
+          ),
           child: DataTable(
             headingRowColor: WidgetStateProperty.resolveWith(
               (states) => Colors.blueGrey.shade50,
@@ -1112,8 +1128,24 @@ class _LaporanPageState extends State<LaporanPage> {
             rows: rows.asMap().entries.map((entry) {
               final index = entry.key;
               final row = entry.value;
-              final cells =
-                  row.map((value) => DataCell(Text(value.toString()))).toList();
+              final formatter = NumberFormat.currency(
+                locale: 'id_ID',
+                symbol: 'Rp ',
+                decimalDigits: 0,
+              );
+
+              final cells = row.asMap().entries.map((entry) {
+                final idx = entry.key;
+                final value = entry.value;
+                final header = headers.length > idx ? headers[idx] : '';
+
+                if ((header == 'Gaji' || header == 'Total Gaji') &&
+                    (value is num)) {
+                  return DataCell(Text(formatter.format(value)));
+                }
+
+                return DataCell(Text(value.toString()));
+              }).toList();
 
               if (hasActions) {
                 cells.add(_buildEditActionButton(actionIds[index]));
@@ -1138,9 +1170,7 @@ class _LaporanPageState extends State<LaporanPage> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     final report = buildLaporanReport(
@@ -1158,7 +1188,7 @@ class _LaporanPageState extends State<LaporanPage> {
     final detailIds =
         (report['detailIds'] as List<String>? ?? const <String>[]);
 
-    final primaryColor = Theme.of(context).primaryColor;
+    // final primaryColor = Theme.of(context).primaryColor;
 
     final limbahRows = _laporanLimbah.asMap().entries.map((entry) {
       final index = entry.key;
@@ -1218,8 +1248,8 @@ class _LaporanPageState extends State<LaporanPage> {
         backgroundColor: Colors.grey.shade50,
         appBar: AppBar(
           title: const Text('Laporan Absensi'),
-          backgroundColor: primaryColor,
-          foregroundColor: Colors.white,
+          //backgroundColor: primaryColor,
+          //foregroundColor: Colors.white,
           actions: [
             IconButton(
               onPressed: _exporting ? null : _downloadReport,
@@ -1262,8 +1292,9 @@ class _LaporanPageState extends State<LaporanPage> {
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          contentPadding:
-                              const EdgeInsets.symmetric(horizontal: 12),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                          ),
                         ),
                       ),
                     ),
@@ -1278,14 +1309,13 @@ class _LaporanPageState extends State<LaporanPage> {
                       child: DropdownButtonHideUnderline(
                         child: DropdownButton<String>(
                           value: _selectedJabatanFilter,
-                          items: [
-                            'Semua',
-                            ...daftarJabatan,
-                          ]
-                              .map((value) => DropdownMenuItem<String>(
-                                    value: value,
-                                    child: Text(value),
-                                  ))
+                          items: ['Semua', ...daftarJabatan]
+                              .map(
+                                (value) => DropdownMenuItem<String>(
+                                  value: value,
+                                  child: Text(value),
+                                ),
+                              )
                               .toList(),
                           onChanged: (value) {
                             if (value == null) return;
@@ -1348,8 +1378,11 @@ class _LaporanPageState extends State<LaporanPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const SizedBox(height: 12),
-                            _buildTable(detailHeaders, detailRows,
-                                actionIds: detailIds),
+                            _buildTable(
+                              detailHeaders,
+                              detailRows,
+                              actionIds: detailIds,
+                            ),
                           ],
                         ),
                       ),
@@ -1374,30 +1407,35 @@ class _LaporanPageState extends State<LaporanPage> {
                                 decoration: BoxDecoration(
                                   color: Colors.white,
                                   borderRadius: BorderRadius.circular(14),
-                                  border:
-                                      Border.all(color: Colors.grey.shade200),
+                                  border: Border.all(
+                                    color: Colors.grey.shade200,
+                                  ),
                                 ),
                                 child: SingleChildScrollView(
                                   scrollDirection: Axis.horizontal,
                                   child: DataTable(
                                     columns: laporanLimbahHeaders
-                                        .map((header) =>
-                                            DataColumn(label: Text(header)))
+                                        .map(
+                                          (header) =>
+                                              DataColumn(label: Text(header)),
+                                        )
                                         .toList(),
                                     rows: limbahRows
                                         .map(
                                           (row) => DataRow(
                                             cells: row
-                                                .map((value) => DataCell(
-                                                      Text(
-                                                        value is DateTime
-                                                            ? DateFormat(
-                                                                    'dd MMM yyyy',
-                                                                    'id_ID')
-                                                                .format(value)
-                                                            : value.toString(),
-                                                      ),
-                                                    ))
+                                                .map(
+                                                  (value) => DataCell(
+                                                    Text(
+                                                      value is DateTime
+                                                          ? DateFormat(
+                                                              'dd MMM yyyy',
+                                                              'id_ID',
+                                                            ).format(value)
+                                                          : value.toString(),
+                                                    ),
+                                                  ),
+                                                )
                                                 .toList(),
                                           ),
                                         )
@@ -1429,30 +1467,35 @@ class _LaporanPageState extends State<LaporanPage> {
                                 decoration: BoxDecoration(
                                   color: Colors.white,
                                   borderRadius: BorderRadius.circular(14),
-                                  border:
-                                      Border.all(color: Colors.grey.shade200),
+                                  border: Border.all(
+                                    color: Colors.grey.shade200,
+                                  ),
                                 ),
                                 child: SingleChildScrollView(
                                   scrollDirection: Axis.horizontal,
                                   child: DataTable(
                                     columns: laporanPaketHeaders
-                                        .map((header) =>
-                                            DataColumn(label: Text(header)))
+                                        .map(
+                                          (header) =>
+                                              DataColumn(label: Text(header)),
+                                        )
                                         .toList(),
                                     rows: paketRows
                                         .map(
                                           (row) => DataRow(
                                             cells: row
-                                                .map((value) => DataCell(
-                                                      Text(
-                                                        value is DateTime
-                                                            ? DateFormat(
-                                                                    'dd MMM yyyy',
-                                                                    'id_ID')
-                                                                .format(value)
-                                                            : value.toString(),
-                                                      ),
-                                                    ))
+                                                .map(
+                                                  (value) => DataCell(
+                                                    Text(
+                                                      value is DateTime
+                                                          ? DateFormat(
+                                                              'dd MMM yyyy',
+                                                              'id_ID',
+                                                            ).format(value)
+                                                          : value.toString(),
+                                                    ),
+                                                  ),
+                                                )
                                                 .toList(),
                                           ),
                                         )

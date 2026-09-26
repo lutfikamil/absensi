@@ -10,14 +10,12 @@ import 'firebase_options.dart';
 import 'access_roles.dart';
 import 'login_page.dart';
 import 'register_page.dart';
-import 'home_page.dart';
+import 'home_page_backup.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('id_ID');
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(const AbsensiApp());
 }
 
@@ -79,14 +77,15 @@ class AuthGate extends StatelessWidget {
           builder: (context, profile) {
             if (!profile.hasData) {
               return const Scaffold(
-                  body: Center(child: CircularProgressIndicator()));
+                body: Center(child: CircularProgressIndicator()),
+              );
             }
             final data = profile.data!.data();
             final role = appRoleFromValue(data?['role'] as String?);
-            if (role == AppRole.employee &&
-                data?['karyawanId'] is String) {
+            if (role == AppRole.employee && data?['karyawanId'] is String) {
               return EmployeeHomePage(
-                  karyawanId: data!['karyawanId'] as String);
+                karyawanId: data!['karyawanId'] as String,
+              );
             }
             if (role == AppRole.owner || role == AppRole.staff) {
               return ManagementHomePage(role: role);
@@ -104,36 +103,36 @@ class AccessDeniedPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Akses dibatasi')),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.lock_outline, size: 48),
-                const SizedBox(height: 16),
-                Text(
-                  'Akun Anda belum memiliki akses ke aplikasi.',
-                  style: Theme.of(context).textTheme.titleMedium,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Hubungi owner untuk memeriksa role dan status akun Anda.',
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 20),
-                OutlinedButton.icon(
-                  onPressed: () => FirebaseAuth.instance.signOut(),
-                  icon: const Icon(Icons.logout),
-                  label: const Text('Keluar'),
-                ),
-              ],
+    appBar: AppBar(title: const Text('Akses dibatasi')),
+    body: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.lock_outline, size: 48),
+            const SizedBox(height: 16),
+            Text(
+              'Akun Anda belum memiliki akses ke aplikasi.',
+              style: Theme.of(context).textTheme.titleMedium,
+              textAlign: TextAlign.center,
             ),
-          ),
+            const SizedBox(height: 8),
+            const Text(
+              'Hubungi owner untuk memeriksa role dan status akun Anda.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
+            OutlinedButton.icon(
+              onPressed: () => FirebaseAuth.instance.signOut(),
+              icon: const Icon(Icons.logout),
+              label: const Text('Keluar'),
+            ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class StatCard extends StatelessWidget {

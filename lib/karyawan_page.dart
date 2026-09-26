@@ -10,7 +10,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'activation_email.dart';
 import 'access_roles.dart';
-import 'laporan_page.dart';
+import 'laporan/laporan_page.dart';
 
 enum SortOption { namaAsc, namaDesc, jabatanAsc, jabatanDesc }
 
@@ -26,7 +26,8 @@ class _KaryawanPageState extends State<KaryawanPage> {
   SortOption _sort = SortOption.namaAsc;
 
   Future<String> _createExcel(
-      List<DocumentSnapshot<Map<String, dynamic>>> docs) async {
+    List<DocumentSnapshot<Map<String, dynamic>>> docs,
+  ) async {
     final excelLib = Excel.createExcel();
     final sheet = excelLib['Karyawan'];
 
@@ -38,7 +39,7 @@ class _KaryawanPageState extends State<KaryawanPage> {
       'NoHp',
       'Jabatan',
       'Gaji',
-      'Status'
+      'Status',
     ];
     String colLetter(int col) {
       var s = '';
@@ -53,8 +54,9 @@ class _KaryawanPageState extends State<KaryawanPage> {
 
     for (var c = 0; c < headers.length; c++) {
       final cell = '${colLetter(c)}1';
-      sheet.cell(CellIndex.indexByString(cell)).value =
-          TextCellValue(headers[c]);
+      sheet.cell(CellIndex.indexByString(cell)).value = TextCellValue(
+        headers[c],
+      );
     }
 
     for (var r = 0; r < docs.length; r++) {
@@ -71,8 +73,9 @@ class _KaryawanPageState extends State<KaryawanPage> {
       ];
       for (var c = 0; c < values.length; c++) {
         final cell = '${colLetter(c)}${r + 2}';
-        sheet.cell(CellIndex.indexByString(cell)).value =
-            TextCellValue(values[c].toString());
+        sheet.cell(CellIndex.indexByString(cell)).value = TextCellValue(
+          values[c].toString(),
+        );
       }
     }
 
@@ -80,7 +83,8 @@ class _KaryawanPageState extends State<KaryawanPage> {
     if (bytes == null) throw StateError('Gagal membuat file Excel.');
     final dir = await getTemporaryDirectory();
     final file = File(
-        '${dir.path}/karyawan_${DateTime.now().millisecondsSinceEpoch}.xlsx');
+      '${dir.path}/karyawan_${DateTime.now().millisecondsSinceEpoch}.xlsx',
+    );
     await file.writeAsBytes(bytes);
     return file.path;
   }
@@ -94,15 +98,13 @@ class _KaryawanPageState extends State<KaryawanPage> {
           .get();
       final path = await _createExcel(snapshot.docs);
       await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(path)],
-          text: 'Export data karyawan',
-        ),
+        ShareParams(files: [XFile(path)], text: 'Export data karyawan'),
       );
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Export gagal: $e')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Export gagal: $e')));
       }
     } finally {
       if (mounted) setState(() => _processing = false);
@@ -112,13 +114,16 @@ class _KaryawanPageState extends State<KaryawanPage> {
   Future<void> _importExcel(BuildContext context) async {
     setState(() => _processing = true);
     try {
-      final result = await FilePicker.platform.pickFiles(
+      // FilePicker.pickFiles returns a List<PlatformFile> in file_picker v13.
+      final picked = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['xlsx', 'xls'],
       );
-      if (result == null || result.files.isEmpty) return;
-      final file = result.files.first;
-      final bytes = file.bytes ?? await File(file.path!).readAsBytes();
+      if (picked.isEmpty) return;
+      final file = picked.first;
+      final path = file.path;
+      if (path == null) throw StateError('Gagal membaca file yang dipilih.');
+      final bytes = await File(path).readAsBytes();
       final excelLib = Excel.decodeBytes(bytes);
       final sheet = excelLib.tables[excelLib.tables.keys.first];
       if (sheet == null) throw StateError('Sheet tidak ditemukan.');
@@ -142,36 +147,37 @@ class _KaryawanPageState extends State<KaryawanPage> {
         final ref = id.isNotEmpty
             ? FirebaseFirestore.instance.collection('karyawan').doc(id)
             : FirebaseFirestore.instance.collection('karyawan').doc();
-        batch.set(
-            ref,
-            {
-              'nama': nama,
-              'email': email,
-              'noHp': noHp,
-              'jabatan': jabatan,
-              'gaji': gaji,
-              'status': status,
-              'updatedAt': FieldValue.serverTimestamp(),
-            },
-            SetOptions(merge: true));
+        batch.set(ref, {
+          'nama': nama,
+          'email': email,
+          'noHp': noHp,
+          'jabatan': jabatan,
+          'gaji': gaji,
+          'status': status,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
       }
       await batch.commit();
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Import selesai')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Import selesai')));
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Import gagal: $e')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Import gagal: $e')));
       }
     } finally {
       if (mounted) setState(() => _processing = false);
     }
   }
 
-  Future<void> openForm(BuildContext context,
-      [DocumentSnapshot<Map<String, dynamic>>? doc]) async {
+  Future<void> openForm(
+    BuildContext context, [
+    DocumentSnapshot<Map<String, dynamic>>? doc,
+  ]) async {
     await showDialog(
       context: context,
       builder: (_) => KaryawanFormDialog(doc: doc),
@@ -179,11 +185,13 @@ class _KaryawanPageState extends State<KaryawanPage> {
   }
 
   Future<void> toggleStatus(
-      BuildContext context, DocumentSnapshot<Map<String, dynamic>> doc) async {
+    BuildContext context,
+    DocumentSnapshot<Map<String, dynamic>> doc,
+  ) async {
     final current = isEmployeeActive(doc.data()?['status']?.toString());
-    await doc.reference.update(
-      {'status': current ? 'nonaktif' : employeeStatusActive},
-    );
+    await doc.reference.update({
+      'status': current ? 'nonaktif' : employeeStatusActive,
+    });
   }
 
   @override
@@ -266,15 +274,21 @@ class _KaryawanPageState extends State<KaryawanPage> {
                     },
                     items: const [
                       DropdownMenuItem(
-                          value: SortOption.namaAsc, child: Text('Nama A–Z')),
+                        value: SortOption.namaAsc,
+                        child: Text('Nama A–Z'),
+                      ),
                       DropdownMenuItem(
-                          value: SortOption.namaDesc, child: Text('Nama Z–A')),
+                        value: SortOption.namaDesc,
+                        child: Text('Nama Z–A'),
+                      ),
                       DropdownMenuItem(
-                          value: SortOption.jabatanAsc,
-                          child: Text('Divisi A–Z')),
+                        value: SortOption.jabatanAsc,
+                        child: Text('Divisi A–Z'),
+                      ),
                       DropdownMenuItem(
-                          value: SortOption.jabatanDesc,
-                          child: Text('Divisi Z–A')),
+                        value: SortOption.jabatanDesc,
+                        child: Text('Divisi Z–A'),
+                      ),
                     ],
                   ),
                 ],
@@ -286,65 +300,74 @@ class _KaryawanPageState extends State<KaryawanPage> {
             return const Center(child: Text('Belum ada karyawan.'));
           }
 
-          return Column(children: [
-            sortControls(),
-            Expanded(
+          return Column(
+            children: [
+              sortControls(),
+              Expanded(
                 child: ListView.builder(
-              padding: const EdgeInsets.all(12),
-              itemCount: docs.length,
-              itemBuilder: (context, i) {
-                final d = docs[i];
-                final data = d.data();
-                final status =
-                    data['status']?.toString() ?? employeeStatusPendingActivation;
-                final aktif = isEmployeeActive(status);
-                final menungguAktivasi = status == employeeStatusPendingActivation;
-                final statusLabel = aktif
-                    ? 'Aktif'
-                    : menungguAktivasi
+                  padding: const EdgeInsets.all(12),
+                  itemCount: docs.length,
+                  itemBuilder: (context, i) {
+                    final d = docs[i];
+                    final data = d.data();
+                    final status =
+                        data['status']?.toString() ??
+                        employeeStatusPendingActivation;
+                    final aktif = isEmployeeActive(status);
+                    final menungguAktivasi =
+                        status == employeeStatusPendingActivation;
+                    final statusLabel = aktif
+                        ? 'Aktif'
+                        : menungguAktivasi
                         ? 'Menunggu aktivasi'
                         : 'Nonaktif';
-                return Card(
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      child: Text(
-                        (data['nama'] ?? '?')
-                            .toString()
-                            .substring(0, 1)
-                            .toUpperCase(),
+                    return Card(
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          child: Text(
+                            (data['nama'] ?? '?')
+                                .toString()
+                                .substring(0, 1)
+                                .toUpperCase(),
+                          ),
+                        ),
+                        title: Text(data['nama'] ?? '-'),
+                        subtitle: Text(
+                          '${data['jabatan'] ?? '-'} • $statusLabel\nKode akses: ${d.id}',
+                        ),
+                        isThreeLine: true,
+                        trailing: PopupMenuButton<String>(
+                          onSelected: (value) async {
+                            if (value == 'edit') openForm(context, d);
+                            if (value == 'status') toggleStatus(context, d);
+                            if (value == 'sendActivation') {
+                              await sendActivationLink(context, d);
+                            }
+                          },
+                          itemBuilder: (_) => [
+                            const PopupMenuItem(
+                              value: 'edit',
+                              child: Text('Edit'),
+                            ),
+                            if (menungguAktivasi)
+                              const PopupMenuItem(
+                                value: 'sendActivation',
+                                child: Text('Kirim link aktivasi'),
+                              ),
+                            if (!menungguAktivasi)
+                              PopupMenuItem(
+                                value: 'status',
+                                child: Text(aktif ? 'Nonaktifkan' : 'Aktifkan'),
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
-                    title: Text(data['nama'] ?? '-'),
-                    subtitle: Text(
-                        '${data['jabatan'] ?? '-'} • $statusLabel\nKode akses: ${d.id}'),
-                    isThreeLine: true,
-                    trailing: PopupMenuButton<String>(
-                      onSelected: (value) async {
-                        if (value == 'edit') openForm(context, d);
-                        if (value == 'status') toggleStatus(context, d);
-                        if (value == 'sendActivation') {
-                          await sendActivationLink(context, d);
-                        }
-                      },
-                      itemBuilder: (_) => [
-                        const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                        if (menungguAktivasi)
-                          const PopupMenuItem(
-                            value: 'sendActivation',
-                            child: Text('Kirim link aktivasi'),
-                          ),
-                        if (!menungguAktivasi)
-                          PopupMenuItem(
-                            value: 'status',
-                            child: Text(aktif ? 'Nonaktifkan' : 'Aktifkan'),
-                          ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ))
-          ]);
+                    );
+                  },
+                ),
+              ),
+            ],
+          );
         },
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -364,14 +387,15 @@ class _KaryawanPageState extends State<KaryawanPage> {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-              content: Text('Link aktivasi masuk ke antrean email.')),
+            content: Text('Link aktivasi masuk ke antrean email.'),
+          ),
         );
       }
     } catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_errorMessage(error))),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_errorMessage(error))));
       }
     }
   }
@@ -408,8 +432,9 @@ class _KaryawanFormDialogState extends State<KaryawanFormDialog> {
     email = TextEditingController(text: d['email'] ?? '');
     noHp = TextEditingController(text: d['noHp'] ?? '');
     jabatan = TextEditingController(text: currentJabatan);
-    selectedJabatan =
-        daftarJabatan.contains(currentJabatan) ? currentJabatan : null;
+    selectedJabatan = daftarJabatan.contains(currentJabatan)
+        ? currentJabatan
+        : null;
     gaji = TextEditingController(text: '${d['gaji'] ?? ''}');
   }
 
@@ -417,14 +442,16 @@ class _KaryawanFormDialogState extends State<KaryawanFormDialog> {
     if (nama.text.trim().isEmpty || email.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Nama dan email wajib diisi untuk absensi mandiri.')),
+          content: Text('Nama dan email wajib diisi untuk absensi mandiri.'),
+        ),
       );
       return;
     }
     setState(() => saving = true);
     var employeeSaved = false;
     try {
-      final ref = widget.doc?.reference ??
+      final ref =
+          widget.doc?.reference ??
           FirebaseFirestore.instance.collection('karyawan').doc();
 
       await ref.set({
@@ -469,7 +496,7 @@ class _KaryawanFormDialogState extends State<KaryawanFormDialog> {
     if (error is FirebaseException && error.code == 'permission-denied') {
       return employeeSaved
           ? 'Karyawan sudah tersimpan, tetapi antrean link aktivasi ditolak. '
-              'Login sebagai owner lalu deploy Firestore rules.'
+                'Login sebagai owner lalu deploy Firestore rules.'
           : 'Izin menyimpan karyawan ditolak. Pastikan Anda login sebagai owner.';
     }
     return employeeSaved

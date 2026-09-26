@@ -5,183 +5,38 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import 'absensi_page.dart';
-import 'access_roles.dart';
-import 'dashboard_page.dart';
-import 'karyawan_page.dart';
-import 'laporan_page.dart';
-import 'pengaturan_page.dart';
-import 'riwayat_page.dart';
-
-/// A single, permission-driven management shell.
-///
-/// Navigation items live in [_managementDestinations]. This keeps the role
-/// policy in one place and avoids separate, duplicated owner and staff home
-/// pages when new features are added.
-class ManagementHomePage extends StatefulWidget {
-  final AppRole role;
-
-  const ManagementHomePage({super.key, required this.role});
-
-  @override
-  State<ManagementHomePage> createState() => _ManagementHomePageState();
-}
-
-class _ManagementHomePageState extends State<ManagementHomePage> {
-  int _selectedIndex = 0;
-
-  static const _managementDestinations = [
-    _ManagementDestination(
-      permission: AppPermission.viewDashboard,
-      label: 'Dashboard',
-      icon: Icons.dashboard_outlined,
-      selectedIcon: Icons.dashboard,
-      pageBuilder: DashboardPage.new,
-    ),
-    _ManagementDestination(
-      permission: AppPermission.manageEmployees,
-      label: 'Karyawan',
-      icon: Icons.people_outline,
-      selectedIcon: Icons.people,
-      pageBuilder: KaryawanPage.new,
-    ),
-    _ManagementDestination(
-      permission: AppPermission.manageAttendance,
-      label: 'Absensi',
-      icon: Icons.fingerprint,
-      selectedIcon: Icons.fingerprint,
-      pageBuilder: AbsensiPage.new,
-    ),
-    _ManagementDestination(
-      permission: AppPermission.viewAttendanceHistory,
-      label: 'Riwayat',
-      icon: Icons.history_outlined,
-      selectedIcon: Icons.history,
-      pageBuilder: RiwayatPage.new,
-    ),
-    _ManagementDestination(
-      permission: AppPermission.viewReports,
-      label: 'Laporan',
-      icon: Icons.assessment_outlined,
-      selectedIcon: Icons.assessment,
-      pageBuilder: LaporanPage.new,
-    ),
-    _ManagementDestination(
-      permission: AppPermission.manageSettings,
-      label: 'Pengaturan',
-      icon: Icons.settings_outlined,
-      selectedIcon: Icons.settings,
-      pageBuilder: PengaturanPage.new,
-    ),
-  ];
-
-  List<_ManagementDestination> get _destinations =>
-      _managementDestinations
-          .where((item) => hasPermission(widget.role, item.permission))
-          .toList(growable: false);
-
-  String get _title =>
-      widget.role == AppRole.owner ? 'Absensi Relawan' : 'Staff - Absensi';
-
-  @override
-  Widget build(BuildContext context) {
-    final destinations = _destinations;
-    final selectedIndex =
-        _selectedIndex.clamp(0, destinations.length - 1).toInt();
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_title),
-        actions: [
-          IconButton(
-            tooltip: 'Keluar',
-            onPressed: () => FirebaseAuth.instance.signOut(),
-            icon: const Icon(Icons.logout),
-          ),
-        ],
-      ),
-      body: IndexedStack(
-        index: selectedIndex,
-        children: [
-          for (final destination in destinations) destination.pageBuilder(),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: selectedIndex,
-        onDestinationSelected: (value) =>
-            setState(() => _selectedIndex = value),
-        destinations: [
-          for (final destination in destinations)
-            NavigationDestination(
-              icon: Icon(destination.icon),
-              selectedIcon: Icon(destination.selectedIcon),
-              label: destination.label,
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ManagementDestination {
-  final AppPermission permission;
-  final String label;
-  final IconData icon;
-  final IconData selectedIcon;
-  final Widget Function() pageBuilder;
-
-  const _ManagementDestination({
-    required this.permission,
-    required this.label,
-    required this.icon,
-    required this.selectedIcon,
-    required this.pageBuilder,
-  });
-}
-
-/// Kept as public wrappers so existing callers can migrate gradually.
-class OwnerHomePage extends StatelessWidget {
-  const OwnerHomePage({super.key});
-
-  @override
-  Widget build(BuildContext context) =>
-      const ManagementHomePage(role: AppRole.owner);
-}
-
-class StaffHomePage extends StatelessWidget {
-  const StaffHomePage({super.key});
-
-  @override
-  Widget build(BuildContext context) =>
-      const ManagementHomePage(role: AppRole.staff);
-}
+import '../absensi_page.dart';
+import 'role_permissions.dart';
 
 class EmployeeHomePage extends StatelessWidget {
   final String karyawanId;
+
   const EmployeeHomePage({super.key, required this.karyawanId});
 
-  bool _isOmprengRole(String? jabatan) {
-    final value = (jabatan ?? '').trim().toLowerCase();
-    return value == 'ompreng' || value == 'koor ompreng';
+  @override
+  Widget build(BuildContext context) {
+    return EmployeeHomeContent(karyawanId: karyawanId);
   }
+}
 
-  bool _isPemorsianRole(String? jabatan) {
-    final value = (jabatan ?? '').trim().toLowerCase();
-    return value == 'pemorsian' || value == 'koor pemorsian';
-  }
+class EmployeeHomeContent extends StatelessWidget {
+  final String karyawanId;
 
-  Future<void> _open(
+  const EmployeeHomeContent({super.key, required this.karyawanId});
+
+  Future<void> _openAttendance(
     BuildContext context,
     DocumentSnapshot<Map<String, dynamic>> employee,
     AttendanceType type,
-  ) =>
-      showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        builder: (_) => AttendanceProofSheet(employee: employee, type: type),
-      );
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => AttendanceProofSheet(employee: employee, type: type),
+    );
+  }
 
-  Future<void> _openLimbahForm(
+  Future<void> _openWasteReport(
     BuildContext context,
     DocumentSnapshot<Map<String, dynamic>> employee,
   ) async {
@@ -192,75 +47,75 @@ class EmployeeHomePage extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Absensi Saya'), actions: [
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Absensi Saya'),
+        actions: [
           IconButton(
-              tooltip: 'Keluar',
-              onPressed: () => FirebaseAuth.instance.signOut(),
-              icon: const Icon(Icons.logout)),
-        ]),
-        body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          stream: FirebaseFirestore.instance
-              .collection('karyawan')
-              .doc(karyawanId)
-              .snapshots(),
-          builder: (context, snapshot) {
-            if (!snapshot.hasData) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            final employee = snapshot.data!;
-            final data = employee.data();
-            if (!employee.exists ||
-                !isEmployeeActive(data?['status']?.toString())) {
-              return const Center(
-                  child: Text('Akun relawan tidak aktif. Hubungi owner.'));
-            }
+            tooltip: 'Keluar',
+            onPressed: FirebaseAuth.instance.signOut,
+            icon: const Icon(Icons.logout),
+          ),
+        ],
+      ),
+      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance
+            .collection('karyawan')
+            .doc(karyawanId)
+            .snapshots(),
+        builder: (context, snapshot) {
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
 
-            final isOmpreng = _isOmprengRole(data?['jabatan']?.toString());
-            final isPemorsian = _isPemorsianRole(data?['jabatan']?.toString());
+          final employee = snapshot.data!;
+          final data = employee.data();
 
-            final attendanceId =
-                '${employee.id}_${DateFormat('yyyy-MM-dd').format(DateTime.now())}';
+          if (!employee.exists || data?['status'] != 'aktif') {
+            return const Center(
+              child: Text('Akun relawan tidak aktif. Hubungi owner.'),
+            );
+          }
 
-            return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-              stream: FirebaseFirestore.instance
-                  .collection('absensi')
-                  .doc(attendanceId)
-                  .snapshots(),
-              builder: (context, attendanceSnapshot) {
-                if (!attendanceSnapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
-                }
+          final permissions = HomePagePermissions.forRole(
+            'karyawan',
+            jabatan: data?['jabatan']?.toString(),
+          );
+          final isOmpreng = permissions.canSubmitWaste;
+          final isPemorsian = permissions.canSubmitPackage;
 
-                final attendance = attendanceSnapshot.data!;
-                final hasCheckedIn = attendance.exists;
-                final hasCheckedOut =
-                    attendance.data()?['jamPulang'] != null;
-                final canCheckIn = !hasCheckedIn;
-                final canCheckOut = hasCheckedIn && !hasCheckedOut;
-
-                return ListView(padding: const EdgeInsets.all(16), children: [
-              Text('Halo, ${data?['nama'] ?? 'Relawan'}',
-                  style: Theme.of(context).textTheme.headlineSmall),
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(
+                'Halo, ${data?['nama'] ?? 'Relawan'}',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
               const SizedBox(height: 8),
               const Text(
-                  'Ambil foto dan lokasi GPS untuk mengisi absensi mandiri.'),
+                'Ambil foto dan lokasi GPS untuk mengisi absensi mandiri.',
+              ),
               const SizedBox(height: 20),
               FilledButton.icon(
-                  style: _attendanceButtonStyle,
-                  onPressed: canCheckIn
-                      ? () => _open(context, employee, AttendanceType.masuk)
-                      : null,
-                  icon: const Icon(Icons.login),
-                  label: const Text('ABSEN MASUK')),
+                onPressed: () => _openAttendance(
+                  context,
+                  employee,
+                  AttendanceType.masuk,
+                ),
+                icon: const Icon(Icons.login),
+                label: const Text('ABSEN MASUK'),
+              ),
               const SizedBox(height: 12),
-              FilledButton.icon(
-                  style: _attendanceButtonStyle,
-                  onPressed: canCheckOut
-                      ? () => _open(context, employee, AttendanceType.pulang)
-                      : null,
-                  icon: const Icon(Icons.logout),
-                  label: const Text('ABSEN PULANG')),
+              OutlinedButton.icon(
+                onPressed: () => _openAttendance(
+                  context,
+                  employee,
+                  AttendanceType.pulang,
+                ),
+                icon: const Icon(Icons.logout),
+                label: const Text('ABSEN PULANG'),
+              ),
               if (isOmpreng) ...[
                 const SizedBox(height: 20),
                 const Divider(),
@@ -270,12 +125,12 @@ class EmployeeHomePage extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
-                Text(
+                const Text(
                   'Catat sisa makanan apabila ada limbah nasi, lauk, atau sayur.',
                 ),
                 const SizedBox(height: 12),
                 FilledButton.icon(
-                  onPressed: () => _openLimbahForm(context, employee),
+                  onPressed: () => _openWasteReport(context, employee),
                   icon: const Icon(Icons.restaurant_outlined),
                   label: const Text('INPUT LIMBAH'),
                 ),
@@ -302,18 +157,12 @@ class EmployeeHomePage extends StatelessWidget {
                   label: const Text('INPUT PAKET'),
                 ),
               ],
-                ]);
-              },
-            );
-          },
-        ),
-      );
-
-  static final ButtonStyle _attendanceButtonStyle = FilledButton.styleFrom(
-    backgroundColor: Colors.blue,
-    disabledBackgroundColor: const Color(0xFFC0C0C0),
-    disabledForegroundColor: Colors.white70,
-  );
+            ],
+          );
+        },
+      ),
+    );
+  }
 }
 
 class PaketReportDialog extends StatefulWidget {
@@ -332,6 +181,13 @@ class _PaketReportDialogState extends State<PaketReportDialog> {
   DateTime _selectedDate = DateTime.now();
   bool _saving = false;
 
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
       context: context,
@@ -339,6 +195,7 @@ class _PaketReportDialogState extends State<PaketReportDialog> {
       firstDate: DateTime(2020),
       lastDate: DateTime(2100),
     );
+
     if (picked != null) {
       setState(() => _selectedDate = picked);
     }
@@ -346,17 +203,17 @@ class _PaketReportDialogState extends State<PaketReportDialog> {
 
   Future<void> _save() async {
     setState(() => _saving = true);
+
     try {
       final employee = widget.employee.data() ?? <String, dynamic>{};
       final nama = (employee['nama'] ?? 'Relawan').toString();
       final jabatan = (employee['jabatan'] ?? '').toString();
+      final dateKey = DateFormat('yyyy-MM-dd').format(_selectedDate);
       final tanggal = DateTime(
         _selectedDate.year,
         _selectedDate.month,
         _selectedDate.day,
       );
-      final dateKey = DateFormat('yyyy-MM-dd').format(_selectedDate);
-
       final kurang =
           double.tryParse(_kurangController.text.replaceAll(',', '.')) ?? 0;
       final lebih =
@@ -364,14 +221,7 @@ class _PaketReportDialogState extends State<PaketReportDialog> {
       final keterangan = _keteranganController.text.trim();
 
       if ((kurang == 0 && lebih == 0) || keterangan.isEmpty) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                  'Isi jumlah kurang/lebih dan keterangan terlebih dahulu.'),
-            ),
-          );
-        }
+        _showMessage('Isi jumlah kurang/lebih dan keterangan terlebih dahulu.');
         return;
       }
 
@@ -392,20 +242,15 @@ class _PaketReportDialogState extends State<PaketReportDialog> {
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
 
-      if (mounted) {
-        Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Laporan paket berhasil disimpan.')),
-        );
-      }
+      if (!mounted) return;
+      Navigator.pop(context);
+      _showMessage('Laporan paket berhasil disimpan.');
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gagal menyimpan laporan paket.')),
-        );
-      }
+      _showMessage('Gagal menyimpan laporan paket.');
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() => _saving = false);
+      }
     }
   }
 
@@ -448,26 +293,20 @@ class _PaketReportDialogState extends State<PaketReportDialog> {
               controller: _kurangController,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Kurang',
-              ),
+              decoration: const InputDecoration(labelText: 'Kurang'),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _lebihController,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Lebih',
-              ),
+              decoration: const InputDecoration(labelText: 'Lebih'),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _keteranganController,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Keterangan',
-              ),
+              decoration: const InputDecoration(labelText: 'Keterangan'),
             ),
           ],
         ),
@@ -508,6 +347,13 @@ class _LimbahReportDialogState extends State<LimbahReportDialog> {
   DateTime _selectedDate = DateTime.now();
   bool _saving = false;
 
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
       context: context,
@@ -515,6 +361,7 @@ class _LimbahReportDialogState extends State<LimbahReportDialog> {
       firstDate: DateTime(2020),
       lastDate: DateTime(2100),
     );
+
     if (picked != null) {
       setState(() => _selectedDate = picked);
     }
@@ -522,6 +369,7 @@ class _LimbahReportDialogState extends State<LimbahReportDialog> {
 
   Future<void> _save() async {
     setState(() => _saving = true);
+
     try {
       final employee = widget.employee.data() ?? <String, dynamic>{};
       final nama = (employee['nama'] ?? 'Relawan').toString();
@@ -549,20 +397,15 @@ class _LimbahReportDialogState extends State<LimbahReportDialog> {
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
 
-      if (mounted) {
-        Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Laporan limbah berhasil disimpan.')),
-        );
-      }
+      if (!mounted) return;
+      Navigator.pop(context);
+      _showMessage('Laporan limbah berhasil disimpan.');
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gagal menyimpan laporan limbah.')),
-        );
-      }
+      _showMessage('Gagal menyimpan laporan limbah.');
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() => _saving = false);
+      }
     }
   }
 
@@ -596,7 +439,8 @@ class _LimbahReportDialogState extends State<LimbahReportDialog> {
                   border: OutlineInputBorder(),
                 ),
                 child: Text(
-                    DateFormat('dd MMM yyyy', 'id_ID').format(_selectedDate)),
+                  DateFormat('dd MMM yyyy', 'id_ID').format(_selectedDate),
+                ),
               ),
             ),
             const SizedBox(height: 12),
@@ -604,27 +448,21 @@ class _LimbahReportDialogState extends State<LimbahReportDialog> {
               controller: _nasiController,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Limbah nasi (kg)',
-              ),
+              decoration: const InputDecoration(labelText: 'Limbah nasi (kg)'),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _laukController,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Limbah lauk (kg)',
-              ),
+              decoration: const InputDecoration(labelText: 'Limbah lauk (kg)'),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _sayurController,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Limbah sayur (kg)',
-              ),
+              decoration: const InputDecoration(labelText: 'Limbah sayur (kg)'),
             ),
           ],
         ),
