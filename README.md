@@ -40,8 +40,16 @@ Aplikasi absensi berbasis Flutter dan Firebase untuk mengelola data karyawan, ab
 
 - Role-based access
   - Owner: mengelola seluruh data dan pengaturan
-  - Staff: melihat dan mengelola laporan/absensi sesuai kebutuhan operasional
+  - Staff: melihat dashboard serta mengelola absensi dan laporan operasional
   - Karyawan/relawan: melakukan absensi dan laporan tugas tertentu yang relevan dengan jabatan
+
+Hak akses navigasi didefinisikan secara terpusat di `lib/access_roles.dart`.
+Saat menambah fitur baru, tambahkan izin dan tujuan navigasinya di sana agar
+tampilan aplikasi dan batas akses setiap role tetap konsisten.
+
+Karyawan baru berstatus **Menunggu aktivasi**. Status berubah menjadi **Aktif**
+hanya setelah karyawan menyelesaikan registrasi dari link aktivasi yang dikirim
+owner; sebelum itu absensi mandiri tidak dapat digunakan.
 
 - Pengaturan aplikasi
   - Pengaturan usaha dan profil aplikasi

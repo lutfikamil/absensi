@@ -18,6 +18,32 @@ void main() {
     expect(isSelfAttendanceRole('owner'), isFalse);
   });
 
+  test('role permissions keep settings and employee management owner-only', () {
+    expect(
+      hasPermission(AppRole.owner, AppPermission.manageSettings),
+      isTrue,
+    );
+    expect(
+      hasPermission(AppRole.staff, AppPermission.manageSettings),
+      isFalse,
+    );
+    expect(
+      hasPermission(AppRole.staff, AppPermission.manageEmployees),
+      isFalse,
+    );
+    expect(
+      hasPermission(AppRole.staff, AppPermission.manageAttendance),
+      isTrue,
+    );
+    expect(appRoleFromValue('relawan'), AppRole.employee);
+    expect(appRoleFromValue('unknown'), AppRole.unknown);
+  });
+
+  test('pending employee accounts cannot use self-service attendance yet', () {
+    expect(isEmployeeActive(employeeStatusPendingActivation), isFalse);
+    expect(isEmployeeActive(employeeStatusActive), isTrue);
+  });
+
   test('laporan export builds global and detail headers with counts', () {
     final report = buildLaporanReport(
       employees: [
