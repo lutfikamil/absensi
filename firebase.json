@@ -1,7 +1,5 @@
 {
-  "hosting": [
-    {
-      "target": "sppgtgblor",
+  "hosting": {
       "public": "build/web",
       "ignore": [
         "firebase.json",
@@ -14,8 +12,7 @@
           "destination": "/index.html"
         }
       ]
-    }
-  ],
+    },
   "firestore": {
     "rules": "firestore.rules"
   }
