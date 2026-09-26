@@ -1,9 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:lmdigital_absensi/access_roles.dart';
-import 'package:lmdigital_absensi/absensi_page.dart';
-import 'package:lmdigital_absensi/laporan/laporan_page.dart';
+import 'package:absensi_lm/access_roles.dart';
+import 'package:absensi_lm/absensi_page.dart';
+import 'package:absensi_lm/laporan/laporan_page.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
