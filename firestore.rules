@@ -37,8 +37,9 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if signedIn() && (uid == request.auth.uid || isOwner());
 
-      // Owner or employee can create their own profile only when the email matches
-      // and the linked karyawan record is active.
+      // Owner or employee can create their own profile only when the email
+      // matches. A pending employee is activated immediately after profile
+      // creation by the activation flow.
       allow create: if signedIn()
         && uid == request.auth.uid
         && request.resource.data.email == request.auth.token.email
@@ -48,7 +49,10 @@ service cloud.firestore {
             (request.resource.data.role == 'karyawan' || request.resource.data.role == 'relawan')
             && request.resource.data.karyawanId is string
             && exists(/databases/$(database)/documents/karyawan/$(request.resource.data.karyawanId))
-            && get(/databases/$(database)/documents/karyawan/$(request.resource.data.karyawanId)).data.status == 'aktif'
+            && (
+              get(/databases/$(database)/documents/karyawan/$(request.resource.data.karyawanId)).data.status == 'menunggu_aktivasi'
+              || get(/databases/$(database)/documents/karyawan/$(request.resource.data.karyawanId)).data.status == 'aktif'
+            )
             && get(/databases/$(database)/documents/karyawan/$(request.resource.data.karyawanId)).data.email == request.auth.token.email
           )
         );
@@ -64,24 +68,36 @@ service cloud.firestore {
     }
 
     match /karyawan/{id} {
-      allow read: if isOwner() || ownsEmployee(id);
-      allow create, update, delete: if isOwner();
+      // Staff need read-only employee data for attendance and reports, but
+      // only owners can change employee profiles.
+      allow read: if isOwner() || isStaff() || ownsEmployee(id);
+      allow create, delete: if isOwner();
+      allow update: if isOwner() || (
+        ownsEmployee(id)
+        && resource.data.status == 'menunggu_aktivasi'
+        && request.resource.data.status == 'aktif'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'activatedAt',
+          'updatedAt'
+        ])
+      );
     }
 
     match /absensi/{id} {
       // A karyawan may only read attendance records that already belong to
       // their linked karyawan document.
-      allow read: if isOwner() || (
+      allow read: if isOwner() || isStaff() || (
         isSelfAttendanceUser()
         && resource.data.karyawanId == userData().karyawanId
       );
-      allow create: if isOwner() || (
+      allow create: if isOwner() || isStaff() || (
         isSelfAttendanceUser()
         && id.matches(userData().karyawanId + '_.*')
         && request.resource.data.karyawanId is string
         && request.resource.data.karyawanId == userData().karyawanId
       );
-      allow update: if isOwner() || (
+      allow update: if isOwner() || isStaff() || (
         isSelfAttendanceUser()
         && id.matches(userData().karyawanId + '_.*')
         && resource.data.karyawanId == userData().karyawanId

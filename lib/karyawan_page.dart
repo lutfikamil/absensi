@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'activation_email.dart';
+import 'access_roles.dart';
 import 'laporan_page.dart';
 
 enum SortOption { namaAsc, namaDesc, jabatanAsc, jabatanDesc }
@@ -134,8 +135,9 @@ class _KaryawanPageState extends State<KaryawanPage> {
         final gaji = row.length > 5
             ? double.tryParse(row[5]?.value?.toString() ?? '') ?? 0
             : 0;
-        final status =
-            row.length > 6 ? row[6]?.value?.toString() ?? 'aktif' : 'aktif';
+        final status = row.length > 6
+            ? row[6]?.value?.toString() ?? employeeStatusPendingActivation
+            : employeeStatusPendingActivation;
 
         final ref = id.isNotEmpty
             ? FirebaseFirestore.instance.collection('karyawan').doc(id)
@@ -178,8 +180,10 @@ class _KaryawanPageState extends State<KaryawanPage> {
 
   Future<void> toggleStatus(
       BuildContext context, DocumentSnapshot<Map<String, dynamic>> doc) async {
-    final current = (doc.data()?['status'] ?? 'aktif') == 'aktif';
-    await doc.reference.update({'status': current ? 'nonaktif' : 'aktif'});
+    final current = isEmployeeActive(doc.data()?['status']?.toString());
+    await doc.reference.update(
+      {'status': current ? 'nonaktif' : employeeStatusActive},
+    );
   }
 
   @override
@@ -291,7 +295,15 @@ class _KaryawanPageState extends State<KaryawanPage> {
               itemBuilder: (context, i) {
                 final d = docs[i];
                 final data = d.data();
-                final aktif = data['status'] == 'aktif';
+                final status =
+                    data['status']?.toString() ?? employeeStatusPendingActivation;
+                final aktif = isEmployeeActive(status);
+                final menungguAktivasi = status == employeeStatusPendingActivation;
+                final statusLabel = aktif
+                    ? 'Aktif'
+                    : menungguAktivasi
+                        ? 'Menunggu aktivasi'
+                        : 'Nonaktif';
                 return Card(
                   child: ListTile(
                     leading: CircleAvatar(
@@ -304,7 +316,7 @@ class _KaryawanPageState extends State<KaryawanPage> {
                     ),
                     title: Text(data['nama'] ?? '-'),
                     subtitle: Text(
-                        '${data['jabatan'] ?? '-'} • ${aktif ? 'Aktif' : 'Nonaktif'}\nKode akses: ${d.id}'),
+                        '${data['jabatan'] ?? '-'} • $statusLabel\nKode akses: ${d.id}'),
                     isThreeLine: true,
                     trailing: PopupMenuButton<String>(
                       onSelected: (value) async {
@@ -316,15 +328,16 @@ class _KaryawanPageState extends State<KaryawanPage> {
                       },
                       itemBuilder: (_) => [
                         const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                        if (aktif)
+                        if (menungguAktivasi)
                           const PopupMenuItem(
                             value: 'sendActivation',
                             child: Text('Kirim link aktivasi'),
                           ),
-                        PopupMenuItem(
-                          value: 'status',
-                          child: Text(aktif ? 'Nonaktifkan' : 'Aktifkan'),
-                        ),
+                        if (!menungguAktivasi)
+                          PopupMenuItem(
+                            value: 'status',
+                            child: Text(aktif ? 'Nonaktifkan' : 'Aktifkan'),
+                          ),
                       ],
                     ),
                   ),
@@ -420,7 +433,11 @@ class _KaryawanFormDialogState extends State<KaryawanFormDialog> {
         'noHp': noHp.text.trim(),
         'jabatan': jabatan.text.trim(),
         'gaji': double.tryParse(gaji.text.replaceAll(',', '.')) ?? 0,
-        'status': widget.doc?.data()?['status'] ?? 'aktif',
+        // A new employee only becomes active after they finish the activation
+        // flow from the email link. Editing an existing employee preserves its
+        // current status.
+        'status':
+            widget.doc?.data()?['status'] ?? employeeStatusPendingActivation,
         'createdAt':
             widget.doc?.data()?['createdAt'] ?? FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),

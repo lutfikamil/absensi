@@ -5,37 +5,93 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import 'absensi_page.dart';
+import 'access_roles.dart';
 import 'dashboard_page.dart';
 import 'karyawan_page.dart';
-import 'absensi_page.dart';
-import 'riwayat_page.dart';
 import 'laporan_page.dart';
 import 'pengaturan_page.dart';
+import 'riwayat_page.dart';
 
-class OwnerHomePage extends StatefulWidget {
-  const OwnerHomePage({super.key});
+/// A single, permission-driven management shell.
+///
+/// Navigation items live in [_managementDestinations]. This keeps the role
+/// policy in one place and avoids separate, duplicated owner and staff home
+/// pages when new features are added.
+class ManagementHomePage extends StatefulWidget {
+  final AppRole role;
+
+  const ManagementHomePage({super.key, required this.role});
 
   @override
-  State<OwnerHomePage> createState() => OwnerHomePageState();
+  State<ManagementHomePage> createState() => _ManagementHomePageState();
 }
 
-class OwnerHomePageState extends State<OwnerHomePage> {
-  int index = 0;
+class _ManagementHomePageState extends State<ManagementHomePage> {
+  int _selectedIndex = 0;
 
-  final pages = const [
-    DashboardPage(),
-    KaryawanPage(),
-    AbsensiPage(),
-    RiwayatPage(),
-    LaporanPage(),
-    PengaturanPage(),
+  static const _managementDestinations = [
+    _ManagementDestination(
+      permission: AppPermission.viewDashboard,
+      label: 'Dashboard',
+      icon: Icons.dashboard_outlined,
+      selectedIcon: Icons.dashboard,
+      pageBuilder: DashboardPage.new,
+    ),
+    _ManagementDestination(
+      permission: AppPermission.manageEmployees,
+      label: 'Karyawan',
+      icon: Icons.people_outline,
+      selectedIcon: Icons.people,
+      pageBuilder: KaryawanPage.new,
+    ),
+    _ManagementDestination(
+      permission: AppPermission.manageAttendance,
+      label: 'Absensi',
+      icon: Icons.fingerprint,
+      selectedIcon: Icons.fingerprint,
+      pageBuilder: AbsensiPage.new,
+    ),
+    _ManagementDestination(
+      permission: AppPermission.viewAttendanceHistory,
+      label: 'Riwayat',
+      icon: Icons.history_outlined,
+      selectedIcon: Icons.history,
+      pageBuilder: RiwayatPage.new,
+    ),
+    _ManagementDestination(
+      permission: AppPermission.viewReports,
+      label: 'Laporan',
+      icon: Icons.assessment_outlined,
+      selectedIcon: Icons.assessment,
+      pageBuilder: LaporanPage.new,
+    ),
+    _ManagementDestination(
+      permission: AppPermission.manageSettings,
+      label: 'Pengaturan',
+      icon: Icons.settings_outlined,
+      selectedIcon: Icons.settings,
+      pageBuilder: PengaturanPage.new,
+    ),
   ];
+
+  List<_ManagementDestination> get _destinations =>
+      _managementDestinations
+          .where((item) => hasPermission(widget.role, item.permission))
+          .toList(growable: false);
+
+  String get _title =>
+      widget.role == AppRole.owner ? 'Absensi Relawan' : 'Staff - Absensi';
 
   @override
   Widget build(BuildContext context) {
+    final destinations = _destinations;
+    final selectedIndex =
+        _selectedIndex.clamp(0, destinations.length - 1).toInt();
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Absensi Relawan'),
+        title: Text(_title),
         actions: [
           IconButton(
             tooltip: 'Keluar',
@@ -44,75 +100,60 @@ class OwnerHomePageState extends State<OwnerHomePage> {
           ),
         ],
       ),
-      body: pages[index],
+      body: IndexedStack(
+        index: selectedIndex,
+        children: [
+          for (final destination in destinations) destination.pageBuilder(),
+        ],
+      ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: (value) => setState(() => index = value),
-        destinations: const [
-          NavigationDestination(
-              icon: Icon(Icons.dashboard_outlined), label: 'Dashboard'),
-          NavigationDestination(
-              icon: Icon(Icons.people_outline), label: 'Karyawan'),
-          NavigationDestination(
-              icon: Icon(Icons.fingerprint), label: 'Absensi'),
-          NavigationDestination(icon: Icon(Icons.history), label: 'Riwayat'),
-          NavigationDestination(
-              icon: Icon(Icons.assessment_outlined), label: 'Laporan'),
-          NavigationDestination(
-              icon: Icon(Icons.settings), label: 'Pengaturan'),
+        selectedIndex: selectedIndex,
+        onDestinationSelected: (value) =>
+            setState(() => _selectedIndex = value),
+        destinations: [
+          for (final destination in destinations)
+            NavigationDestination(
+              icon: Icon(destination.icon),
+              selectedIcon: Icon(destination.selectedIcon),
+              label: destination.label,
+            ),
         ],
       ),
     );
   }
 }
 
-class StaffHomePage extends StatefulWidget {
+class _ManagementDestination {
+  final AppPermission permission;
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+  final Widget Function() pageBuilder;
+
+  const _ManagementDestination({
+    required this.permission,
+    required this.label,
+    required this.icon,
+    required this.selectedIcon,
+    required this.pageBuilder,
+  });
+}
+
+/// Kept as public wrappers so existing callers can migrate gradually.
+class OwnerHomePage extends StatelessWidget {
+  const OwnerHomePage({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      const ManagementHomePage(role: AppRole.owner);
+}
+
+class StaffHomePage extends StatelessWidget {
   const StaffHomePage({super.key});
 
   @override
-  State<StaffHomePage> createState() => _StaffHomePageState();
-}
-
-class _StaffHomePageState extends State<StaffHomePage> {
-  int index = 0;
-
-  final pages = const [
-    DashboardPage(),
-    AbsensiPage(),
-    LaporanPage(),
-    PengaturanPage(),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Staff - Absensi'),
-        actions: [
-          IconButton(
-            tooltip: 'Keluar',
-            onPressed: () => Navigator.pop(context),
-            icon: const Icon(Icons.logout),
-          )
-        ],
-      ),
-      body: pages[index],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: (value) => setState(() => index = value),
-        destinations: const [
-          NavigationDestination(
-              icon: Icon(Icons.dashboard_outlined), label: 'Dashboard'),
-          NavigationDestination(
-              icon: Icon(Icons.fingerprint), label: 'Absensi'),
-          NavigationDestination(
-              icon: Icon(Icons.assessment_outlined), label: 'Laporan'),
-          NavigationDestination(
-              icon: Icon(Icons.settings), label: 'Pengaturan'),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      const ManagementHomePage(role: AppRole.staff);
 }
 
 class EmployeeHomePage extends StatelessWidget {
@@ -169,7 +210,8 @@ class EmployeeHomePage extends StatelessWidget {
             }
             final employee = snapshot.data!;
             final data = employee.data();
-            if (!employee.exists || data?['status'] != 'aktif') {
+            if (!employee.exists ||
+                !isEmployeeActive(data?['status']?.toString())) {
               return const Center(
                   child: Text('Akun relawan tidak aktif. Hubungi owner.'));
             }
@@ -177,7 +219,27 @@ class EmployeeHomePage extends StatelessWidget {
             final isOmpreng = _isOmprengRole(data?['jabatan']?.toString());
             final isPemorsian = _isPemorsianRole(data?['jabatan']?.toString());
 
-            return ListView(padding: const EdgeInsets.all(16), children: [
+            final attendanceId =
+                '${employee.id}_${DateFormat('yyyy-MM-dd').format(DateTime.now())}';
+
+            return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+              stream: FirebaseFirestore.instance
+                  .collection('absensi')
+                  .doc(attendanceId)
+                  .snapshots(),
+              builder: (context, attendanceSnapshot) {
+                if (!attendanceSnapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                final attendance = attendanceSnapshot.data!;
+                final hasCheckedIn = attendance.exists;
+                final hasCheckedOut =
+                    attendance.data()?['jamPulang'] != null;
+                final canCheckIn = !hasCheckedIn;
+                final canCheckOut = hasCheckedIn && !hasCheckedOut;
+
+                return ListView(padding: const EdgeInsets.all(16), children: [
               Text('Halo, ${data?['nama'] ?? 'Relawan'}',
                   style: Theme.of(context).textTheme.headlineSmall),
               const SizedBox(height: 8),
@@ -185,14 +247,18 @@ class EmployeeHomePage extends StatelessWidget {
                   'Ambil foto dan lokasi GPS untuk mengisi absensi mandiri.'),
               const SizedBox(height: 20),
               FilledButton.icon(
-                  onPressed: () =>
-                      _open(context, employee, AttendanceType.masuk),
+                  style: _attendanceButtonStyle,
+                  onPressed: canCheckIn
+                      ? () => _open(context, employee, AttendanceType.masuk)
+                      : null,
                   icon: const Icon(Icons.login),
                   label: const Text('ABSEN MASUK')),
               const SizedBox(height: 12),
-              OutlinedButton.icon(
-                  onPressed: () =>
-                      _open(context, employee, AttendanceType.pulang),
+              FilledButton.icon(
+                  style: _attendanceButtonStyle,
+                  onPressed: canCheckOut
+                      ? () => _open(context, employee, AttendanceType.pulang)
+                      : null,
                   icon: const Icon(Icons.logout),
                   label: const Text('ABSEN PULANG')),
               if (isOmpreng) ...[
@@ -236,10 +302,18 @@ class EmployeeHomePage extends StatelessWidget {
                   label: const Text('INPUT PAKET'),
                 ),
               ],
-            ]);
+                ]);
+              },
+            );
           },
         ),
       );
+
+  static final ButtonStyle _attendanceButtonStyle = FilledButton.styleFrom(
+    backgroundColor: Colors.blue,
+    disabledBackgroundColor: const Color(0xFFC0C0C0),
+    disabledForegroundColor: Colors.white70,
+  );
 }
 
 class PaketReportDialog extends StatefulWidget {

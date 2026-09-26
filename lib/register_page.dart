@@ -4,6 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'access_roles.dart';
+
 class RegisterOwnerPage extends StatefulWidget {
   const RegisterOwnerPage({super.key});
 
@@ -164,6 +166,17 @@ class _RegisterEmployeePageState extends State<RegisterEmployeePage> {
         'karyawanId': accessCode.text.trim(),
         'createdAt': FieldValue.serverTimestamp(),
       });
+      final employeeRef = FirebaseFirestore.instance
+          .collection('karyawan')
+          .doc(accessCode.text.trim());
+      final employee = await employeeRef.get();
+      if (!isEmployeeActive(employee.data()?['status']?.toString())) {
+        await employeeRef.update({
+          'status': employeeStatusActive,
+          'activatedAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
       if (mounted) Navigator.pop(context);
     } on FirebaseException catch (e) {
       await createdUser?.delete();

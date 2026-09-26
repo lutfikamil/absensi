@@ -82,20 +82,58 @@ class AuthGate extends StatelessWidget {
                   body: Center(child: CircularProgressIndicator()));
             }
             final data = profile.data!.data();
-            if (isSelfAttendanceRole(data?['role'] as String?) &&
+            final role = appRoleFromValue(data?['role'] as String?);
+            if (role == AppRole.employee &&
                 data?['karyawanId'] is String) {
               return EmployeeHomePage(
                   karyawanId: data!['karyawanId'] as String);
             }
-            if (data?['role'] == 'staff') {
-              return const StaffHomePage();
+            if (role == AppRole.owner || role == AppRole.staff) {
+              return ManagementHomePage(role: role);
             }
-            return const OwnerHomePage();
+            return const AccessDeniedPage();
           },
         );
       },
     );
   }
+}
+
+class AccessDeniedPage extends StatelessWidget {
+  const AccessDeniedPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Akses dibatasi')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.lock_outline, size: 48),
+                const SizedBox(height: 16),
+                Text(
+                  'Akun Anda belum memiliki akses ke aplikasi.',
+                  style: Theme.of(context).textTheme.titleMedium,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Hubungi owner untuk memeriksa role dan status akun Anda.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 20),
+                OutlinedButton.icon(
+                  onPressed: () => FirebaseAuth.instance.signOut(),
+                  icon: const Icon(Icons.logout),
+                  label: const Text('Keluar'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
 }
 
 class StatCard extends StatelessWidget {
