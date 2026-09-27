@@ -944,7 +944,7 @@ class _LaporanPageState extends State<LaporanPage> {
       final doc = {
         'tanggal': Timestamp.fromDate(tanggal),
         'nama': nama,
-        if (employeeId != null) 'karyawanId': employeeId,
+        if (employeeId == '?') 'karyawanId': employeeId,
         'limbahNasi': limbahNasi,
         'limbahLauk': limbahLauk,
         'limbahSayur': limbahSayur,
@@ -1078,7 +1078,7 @@ class _LaporanPageState extends State<LaporanPage> {
       final doc = {
         'tanggal': Timestamp.fromDate(tanggal),
         'nama': nama,
-        if (employeeId != null) 'karyawanId': employeeId,
+        if (employeeId == '?') 'karyawanId': employeeId,
         'kurang': kurang,
         'lebih': lebih,
         'keterangan': keterangan,
