@@ -1,6 +1,8 @@
 {
-  "hosting": {
-      "public": "build/web",
+  "hosting": [
+    {
+      "target": "absensi-a82e2",
+      "public": "public",
       "ignore": [
         "firebase.json",
         "**/.*",
@@ -13,6 +15,22 @@
         }
       ]
     },
+    {
+      "target": "sppgtgblor",
+      "public": "public",
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
+      "rewrites": [
+        {
+          "source": "**",
+          "destination": "/index.html"
+        }
+      ]
+    }
+  ],
   "firestore": {
     "rules": "firestore.rules"
   }
