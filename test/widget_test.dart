@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:absensi_lm/access_roles.dart';
 import 'package:absensi_lm/absensi_page.dart';
+import 'package:absensi_lm/home/role_permissions.dart' hide AppRole;
 import 'package:absensi_lm/laporan/laporan_page.dart';
 
 void main() {
@@ -36,6 +37,23 @@ void main() {
   test('pending employee accounts cannot use self-service attendance yet', () {
     expect(isEmployeeActive(employeeStatusPendingActivation), isFalse);
     expect(isEmployeeActive(employeeStatusActive), isTrue);
+  });
+
+  test('employee role can access own history and reports', () {
+    final permissions = HomePagePermissions.forRole(
+      'karyawan',
+      jabatan: 'Ompreng',
+    );
+    expect(permissions.canSeeHistory, isTrue);
+    expect(permissions.canSeeReports, isTrue);
+    expect(permissions.canSubmitWaste, isTrue);
+  });
+
+  test('detail action column is only visible for owner role', () {
+    expect(shouldShowDetailActionColumn('owner'), isTrue);
+    expect(shouldShowDetailActionColumn('staff'), isFalse);
+    expect(shouldShowDetailActionColumn('karyawan'), isFalse);
+    expect(shouldShowDetailActionColumn(null), isFalse);
   });
 
   test('laporan export builds global and detail headers with counts', () {

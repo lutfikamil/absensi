@@ -10,7 +10,7 @@ import 'firebase_options.dart';
 import 'access_roles.dart';
 import 'login_page.dart';
 import 'register_page.dart';
-import 'home_page_backup.dart';
+import 'home/home_page.dart' hide AppRole;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -75,20 +75,53 @@ class AuthGate extends StatelessWidget {
               .doc(user.uid)
               .get(),
           builder: (context, profile) {
-            if (!profile.hasData) {
+            if (profile.connectionState == ConnectionState.waiting) {
               return const Scaffold(
                 body: Center(child: CircularProgressIndicator()),
               );
             }
-            final data = profile.data!.data();
+
+            if (profile.hasError) {
+              return Scaffold(
+                body: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.error_outline, size: 48),
+                        const SizedBox(height: 12),
+                        const Text('Gagal memuat data akun.'),
+                        const SizedBox(height: 8),
+                        const Text('Silakan login kembali atau hubungi owner.'),
+                        const SizedBox(height: 16),
+                        OutlinedButton.icon(
+                          onPressed: FirebaseAuth.instance.signOut,
+                          icon: const Icon(Icons.logout),
+                          label: const Text('Keluar'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }
+
+            final userDoc = profile.data;
+            if (userDoc == null || !userDoc.exists) {
+              return const AccessDeniedPage();
+            }
+
+            final data = userDoc.data();
             final role = appRoleFromValue(data?['role'] as String?);
             if (role == AppRole.employee && data?['karyawanId'] is String) {
-              return EmployeeHomePage(
+              return HomePage(
+                role: 'karyawan',
                 karyawanId: data!['karyawanId'] as String,
               );
             }
             if (role == AppRole.owner || role == AppRole.staff) {
-              return ManagementHomePage(role: role);
+              return HomePage(role: role == AppRole.owner ? 'owner' : 'staff');
             }
             return const AccessDeniedPage();
           },

@@ -97,7 +97,7 @@ class UserAccess {
           canSeeDashboard: true,
           canSeeEmployees: false,
           canSeeAttendance: true,
-          canSeeHistory: false,
+          canSeeHistory: true,
           canSeeReports: true,
           canSeeSettings: false,
           canSubmitWaste: isOmpreng,

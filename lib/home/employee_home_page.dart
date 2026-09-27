@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../absensi_page.dart';
+import '../laporan/laporan_page.dart';
+import '../riwayat_page.dart';
 import 'role_permissions.dart';
 
 class EmployeeHomePage extends StatelessWidget {
@@ -46,6 +48,20 @@ class EmployeeHomeContent extends StatelessWidget {
     );
   }
 
+  Future<void> _openMyHistory(BuildContext context) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => const RiwayatPage()),
+    );
+  }
+
+  Future<void> _openMyReports(BuildContext context) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => const LaporanPage()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -65,14 +81,26 @@ class EmployeeHomeContent extends StatelessWidget {
             .doc(karyawanId)
             .snapshots(),
         builder: (context, snapshot) {
-          if (!snapshot.hasData) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final employee = snapshot.data!;
+          if (snapshot.hasError) {
+            return const Center(
+              child: Text('Gagal memuat data karyawan. Silakan login kembali.'),
+            );
+          }
+
+          final employee = snapshot.data;
+          if (employee == null || !employee.exists) {
+            return const Center(
+              child: Text('Data karyawan tidak ditemukan. Hubungi owner.'),
+            );
+          }
+
           final data = employee.data();
 
-          if (!employee.exists || data?['status'] != 'aktif') {
+          if (data?['status'] != 'aktif') {
             return const Center(
               child: Text('Akun relawan tidak aktif. Hubungi owner.'),
             );
@@ -98,23 +126,40 @@ class EmployeeHomeContent extends StatelessWidget {
               ),
               const SizedBox(height: 20),
               FilledButton.icon(
-                onPressed: () => _openAttendance(
-                  context,
-                  employee,
-                  AttendanceType.masuk,
-                ),
+                onPressed: () =>
+                    _openAttendance(context, employee, AttendanceType.masuk),
                 icon: const Icon(Icons.login),
                 label: const Text('ABSEN MASUK'),
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
-                onPressed: () => _openAttendance(
-                  context,
-                  employee,
-                  AttendanceType.pulang,
-                ),
+                onPressed: () =>
+                    _openAttendance(context, employee, AttendanceType.pulang),
                 icon: const Icon(Icons.logout),
                 label: const Text('ABSEN PULANG'),
+              ),
+              const SizedBox(height: 20),
+              const Divider(),
+              const SizedBox(height: 8),
+              Text(
+                'Riwayat & Laporan Saya',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Lihat absensi, laporan limbah, dan laporan paket milik Anda.',
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => _openMyHistory(context),
+                icon: const Icon(Icons.history_outlined),
+                label: const Text('HISTORY ABSENSI SAYA'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => _openMyReports(context),
+                icon: const Icon(Icons.assessment_outlined),
+                label: const Text('LAPORAN SAYA'),
               ),
               if (isOmpreng) ...[
                 const SizedBox(height: 20),
@@ -183,9 +228,9 @@ class _PaketReportDialogState extends State<PaketReportDialog> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _pickDate() async {
@@ -291,15 +336,17 @@ class _PaketReportDialogState extends State<PaketReportDialog> {
             const SizedBox(height: 12),
             TextField(
               controller: _kurangController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: const InputDecoration(labelText: 'Kurang'),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _lebihController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: const InputDecoration(labelText: 'Lebih'),
             ),
             const SizedBox(height: 12),
@@ -349,9 +396,9 @@ class _LimbahReportDialogState extends State<LimbahReportDialog> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _pickDate() async {
@@ -446,22 +493,25 @@ class _LimbahReportDialogState extends State<LimbahReportDialog> {
             const SizedBox(height: 12),
             TextField(
               controller: _nasiController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: const InputDecoration(labelText: 'Limbah nasi (kg)'),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _laukController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: const InputDecoration(labelText: 'Limbah lauk (kg)'),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _sayurController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: const InputDecoration(labelText: 'Limbah sayur (kg)'),
             ),
           ],

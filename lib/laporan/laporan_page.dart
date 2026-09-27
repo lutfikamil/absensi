@@ -78,6 +78,11 @@ const List<String> laporanPaketHeaders = [
   'Keterangan',
 ];
 
+bool shouldShowDetailActionColumn(String? role) {
+  final normalized = (role ?? '').trim().toLowerCase();
+  return normalized == 'owner';
+}
+
 List<Map<String, dynamic>> _filterEmployees({
   required List<Map<String, dynamic>> employees,
   required String searchQuery,
@@ -585,6 +590,7 @@ class _LaporanPageState extends State<LaporanPage> {
   List<Map<String, dynamic>> _attendance = [];
   List<Map<String, dynamic>> _laporanLimbah = [];
   List<Map<String, dynamic>> _laporanPaket = [];
+  String? _currentRole;
   final TextEditingController _searchController = TextEditingController();
   String? _selectedJabatanFilter = 'Semua';
   DateTime? _startDate;
@@ -596,25 +602,70 @@ class _LaporanPageState extends State<LaporanPage> {
     _loadData();
   }
 
+  Future<String?> _resolveSelfEmployeeId() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || uid.isEmpty) return null;
+
+    final userDoc = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .get();
+    final role = (userDoc.data()?['role'] ?? '').toString();
+    if (role.trim().toLowerCase() != 'karyawan' &&
+        role.trim().toLowerCase() != 'relawan') {
+      return null;
+    }
+
+    final employeeId = (userDoc.data()?['karyawanId'] ?? '').toString().trim();
+    return employeeId.isEmpty ? null : employeeId;
+  }
+
   Future<void> _loadData() async {
     setState(() => _loading = true);
     try {
-      final employeeSnapshots = await FirebaseFirestore.instance
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid != null && uid.isNotEmpty) {
+        final userDoc = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(uid)
+            .get();
+        _currentRole = (userDoc.data()?['role'] ?? '').toString();
+      } else {
+        _currentRole = null;
+      }
+
+      final employeeId = await _resolveSelfEmployeeId();
+
+      Query<Map<String, dynamic>> employeeQuery = FirebaseFirestore.instance
           .collection('karyawan')
-          .orderBy('nama')
-          .get();
-      final attendanceSnapshots = await FirebaseFirestore.instance
+          .orderBy('nama');
+      Query<Map<String, dynamic>> attendanceQuery = FirebaseFirestore.instance
           .collection('absensi')
-          .orderBy('tanggal', descending: true)
-          .get();
-      final limbahSnapshots = await FirebaseFirestore.instance
+          .orderBy('tanggal', descending: true);
+      Query<Map<String, dynamic>> limbahQuery = FirebaseFirestore.instance
           .collection('laporan_limbah')
-          .orderBy('tanggal', descending: true)
-          .get();
-      final paketSnapshots = await FirebaseFirestore.instance
+          .orderBy('tanggal', descending: true);
+      Query<Map<String, dynamic>> paketQuery = FirebaseFirestore.instance
           .collection('laporan_paket')
-          .orderBy('tanggal', descending: true)
-          .get();
+          .orderBy('tanggal', descending: true);
+
+      if (employeeId != null) {
+        attendanceQuery = attendanceQuery.where(
+          'karyawanId',
+          isEqualTo: employeeId,
+        );
+        limbahQuery = limbahQuery.where('karyawanId', isEqualTo: employeeId);
+        paketQuery = paketQuery.where('karyawanId', isEqualTo: employeeId);
+        employeeQuery = employeeQuery.where(
+          FieldPath.documentId,
+          isEqualTo: employeeId,
+        );
+      }
+
+      final employeeSnapshots = await employeeQuery.get();
+      final attendanceSnapshots = await attendanceQuery.get();
+      final limbahSnapshots = await limbahQuery.get();
+      final paketSnapshots = await paketQuery.get();
 
       setState(() {
         _employees = employeeSnapshots.docs
@@ -889,9 +940,11 @@ class _LaporanPageState extends State<LaporanPage> {
       final totalLimbah = limbahNasi + limbahLauk + limbahSayur;
       final nama = await _resolveCurrentReporterName();
 
+      final employeeId = await _resolveSelfEmployeeId();
       final doc = {
         'tanggal': Timestamp.fromDate(tanggal),
         'nama': nama,
+        if (employeeId != null) 'karyawanId': employeeId,
         'limbahNasi': limbahNasi,
         'limbahLauk': limbahLauk,
         'limbahSayur': limbahSayur,
@@ -1021,9 +1074,11 @@ class _LaporanPageState extends State<LaporanPage> {
         );
       }
 
+      final employeeId = await _resolveSelfEmployeeId();
       final doc = {
         'tanggal': Timestamp.fromDate(tanggal),
         'nama': nama,
+        if (employeeId != null) 'karyawanId': employeeId,
         'kurang': kurang,
         'lebih': lebih,
         'keterangan': keterangan,
@@ -1187,6 +1242,7 @@ class _LaporanPageState extends State<LaporanPage> {
     final detailRows = report['detailRows'] as List<List<dynamic>>;
     final detailIds =
         (report['detailIds'] as List<String>? ?? const <String>[]);
+    final showDetailActions = shouldShowDetailActionColumn(_currentRole);
 
     // final primaryColor = Theme.of(context).primaryColor;
 
@@ -1381,7 +1437,9 @@ class _LaporanPageState extends State<LaporanPage> {
                             _buildTable(
                               detailHeaders,
                               detailRows,
-                              actionIds: detailIds,
+                              actionIds: showDetailActions
+                                  ? detailIds
+                                  : const [],
                             ),
                           ],
                         ),
