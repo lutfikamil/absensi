@@ -1,0 +1,15 @@
+{
+  "projects": {
+    "default": "absensi-a82d8"
+  },
+  "targets": {
+    "absensi-a82d8": {
+      "hosting": {
+        "sppgtgblor": [
+          "sppgtgblor"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}
