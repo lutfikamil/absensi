@@ -12,11 +12,11 @@ class ActivationEmail {
 
   // Default config (can be overridden by Firestore `settings/emailjs` document)
   static const String _defaultServiceId =
-      'service_pohe0tu'; //'service_pohe0tu';
+      ''; //'service_pohe0tu';
   static const String _defaultTemplateId =
-      'template_mj77s2g'; //'template_mj77s2g';
+      ''; //'template_mj77s2g';
   static const String _defaultUserId =
-      'f56hNpzcmtjb37XFL'; //'f56hNpzcmtjb37XFL';
+      ''; //'f56hNpzcmtjb37XFL';
   static const String _defaultAccessToken = '';
 
   static Future<Map<String, String>> loadConfig() async {
