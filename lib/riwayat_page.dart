@@ -43,8 +43,7 @@ class _RiwayatPageState extends State<RiwayatPage> {
         .doc(uid)
         .get();
     final role = (userDoc.data()?['role'] ?? '').toString();
-    if (role.trim().toLowerCase() != 'karyawan' &&
-        role.trim().toLowerCase() != 'relawan') {
+    if (role.trim().toLowerCase() != 'karyawan') {
       return null;
     }
 

@@ -102,7 +102,7 @@ class EmployeeHomeContent extends StatelessWidget {
 
           if (data?['status'] != 'aktif') {
             return const Center(
-              child: Text('Akun relawan tidak aktif. Hubungi owner.'),
+              child: Text('Akun karyawan tidak aktif. Hubungi owner.'),
             );
           }
 
@@ -117,7 +117,7 @@ class EmployeeHomeContent extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             children: [
               Text(
-                'Halo, ${data?['nama'] ?? 'Relawan'}',
+                'Halo, ${data?['nama'] ?? 'Karyawan'}',
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 8),
@@ -251,7 +251,7 @@ class _PaketReportDialogState extends State<PaketReportDialog> {
 
     try {
       final employee = widget.employee.data() ?? <String, dynamic>{};
-      final nama = (employee['nama'] ?? 'Relawan').toString();
+      final nama = (employee['nama'] ?? 'Karyawan').toString();
       final jabatan = (employee['jabatan'] ?? '').toString();
       final dateKey = DateFormat('yyyy-MM-dd').format(_selectedDate);
       final tanggal = DateTime(
@@ -419,7 +419,7 @@ class _LimbahReportDialogState extends State<LimbahReportDialog> {
 
     try {
       final employee = widget.employee.data() ?? <String, dynamic>{};
-      final nama = (employee['nama'] ?? 'Relawan').toString();
+      final nama = (employee['nama'] ?? 'Karyawan').toString();
       final jabatan = (employee['jabatan'] ?? '').toString();
       final dateKey = DateFormat('yyyy-MM-dd').format(_selectedDate);
       final ref = FirebaseFirestore.instance

@@ -92,7 +92,7 @@ class _HomePageState extends State<HomePage> {
 
     final title = normalizedRole == 'staff'
         ? 'Staff - Absensi'
-        : 'Absensi Relawan';
+        : 'Absensi Karyawan';
 
     return Scaffold(
       appBar: AppBar(

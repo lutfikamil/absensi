@@ -87,10 +87,12 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    Text('Absensi Relawan',
-                        style: Theme.of(context).textTheme.headlineMedium),
+                    Text(
+                      'Absensi Karyawan',
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
                     const SizedBox(height: 6),
-                    const Text('Manajemen Relawan'),
+                    const Text('Manajemen Karyawan'),
                     const SizedBox(height: 24),
                     TextField(
                       controller: email,
@@ -109,9 +111,9 @@ class _LoginPageState extends State<LoginPage> {
                         prefixIcon: const Icon(Icons.lock_outline),
                         suffixIcon: IconButton(
                           onPressed: () => setState(() => obscure = !obscure),
-                          icon: Icon(obscure
-                              ? Icons.visibility
-                              : Icons.visibility_off),
+                          icon: Icon(
+                            obscure ? Icons.visibility : Icons.visibility_off,
+                          ),
                         ),
                       ),
                     ),
@@ -124,8 +126,9 @@ class _LoginPageState extends State<LoginPage> {
                             ? const SizedBox(
                                 height: 20,
                                 width: 20,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             : const Text('LOGIN'),
                       ),
@@ -155,7 +158,7 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                         );
                       },
-                      child: const Text('Aktivasi akun relawan/karyawan'),
+                      child: const Text('Aktivasi akun karyawan'),
                     ),
                   ],
                 ),

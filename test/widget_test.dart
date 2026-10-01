@@ -15,7 +15,7 @@ void main() {
 
   test('both employee role names can use self-service attendance', () {
     expect(isSelfAttendanceRole('karyawan'), isTrue);
-    expect(isSelfAttendanceRole('relawan'), isTrue);
+    expect(isSelfAttendanceRole('karyawan'), isTrue);
     expect(isSelfAttendanceRole('owner'), isFalse);
   });
 
@@ -30,7 +30,7 @@ void main() {
       hasPermission(AppRole.staff, AppPermission.manageAttendance),
       isTrue,
     );
-    expect(appRoleFromValue('relawan'), AppRole.employee);
+    expect(appRoleFromValue('karyawan'), AppRole.employee);
     expect(appRoleFromValue('unknown'), AppRole.unknown);
   });
 

@@ -102,15 +102,21 @@ class _AbsensiPageState extends State<AbsensiPage> {
                   },
                   items: const [
                     DropdownMenuItem(
-                        value: SortOption.namaAsc, child: Text('Nama A–Z')),
+                      value: SortOption.namaAsc,
+                      child: Text('Nama A–Z'),
+                    ),
                     DropdownMenuItem(
-                        value: SortOption.namaDesc, child: Text('Nama Z–A')),
+                      value: SortOption.namaDesc,
+                      child: Text('Nama Z–A'),
+                    ),
                     DropdownMenuItem(
-                        value: SortOption.jabatanAsc,
-                        child: Text('Jabatan A–Z')),
+                      value: SortOption.jabatanAsc,
+                      child: Text('Jabatan A–Z'),
+                    ),
                     DropdownMenuItem(
-                        value: SortOption.jabatanDesc,
-                        child: Text('Jabatan Z–A')),
+                      value: SortOption.jabatanDesc,
+                      child: Text('Jabatan Z–A'),
+                    ),
                   ],
                 ),
               ],
@@ -121,93 +127,115 @@ class _AbsensiPageState extends State<AbsensiPage> {
         // show sort controls above the list
         if (docs.isEmpty) {
           return const Center(
-              child: Text('Tambahkan karyawan terlebih dahulu.'));
+            child: Text('Tambahkan karyawan terlebih dahulu.'),
+          );
         }
 
-        return Column(children: [
-          sortControls(),
-          Expanded(
+        return Column(
+          children: [
+            sortControls(),
+            Expanded(
               child: ListView.builder(
-            padding: const EdgeInsets.all(12),
-            itemCount: docs.length,
-            itemBuilder: (context, i) {
-              final employee = docs[i];
-              final data = employee.data();
-              return Card(
-                child: ListTile(
-                  title: Text(data['nama'] ?? '-'),
-                  subtitle: Text(
-                      '${data['jabatan'] ?? '-'}\nFoto dan lokasi GPS wajib dilampirkan.'),
-                  isThreeLine: true,
-                  trailing:
-                      FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                    future: FirebaseFirestore.instance
-                        .collection('absensi')
-                        .doc(
-                            '${employee.id}_${DateFormat('yyyy-MM-dd').format(DateTime.now())}')
-                        .get(),
-                    builder: (context, snap) {
-                      // While loading, show small placeholders
-                      if (snap.connectionState == ConnectionState.waiting) {
-                        return Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: const [
-                            SizedBox(
-                              width: 36,
-                              height: 36,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                            SizedBox(width: 8),
-                            SizedBox(
-                              width: 36,
-                              height: 36,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                          ],
-                        );
-                      }
+                padding: const EdgeInsets.all(12),
+                itemCount: docs.length,
+                itemBuilder: (context, i) {
+                  final employee = docs[i];
+                  final data = employee.data();
+                  return Card(
+                    child: ListTile(
+                      title: Text(data['nama'] ?? '-'),
+                      subtitle: Text(
+                        '${data['jabatan'] ?? '-'}\nFoto dan lokasi GPS wajib dilampirkan.',
+                      ),
+                      isThreeLine: true,
+                      trailing:
+                          FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                            future: FirebaseFirestore.instance
+                                .collection('absensi')
+                                .doc(
+                                  '${employee.id}_${DateFormat('yyyy-MM-dd').format(DateTime.now())}',
+                                )
+                                .get(),
+                            builder: (context, snap) {
+                              // While loading, show small placeholders
+                              if (snap.connectionState ==
+                                  ConnectionState.waiting) {
+                                return Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: const [
+                                    SizedBox(
+                                      width: 36,
+                                      height: 36,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    ),
+                                    SizedBox(width: 8),
+                                    SizedBox(
+                                      width: 36,
+                                      height: 36,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              }
 
-                      final doc = snap.data;
-                      final already = doc?.exists ?? false;
-                      final jamPulangSet = doc?.data()?['jamPulang'] != null;
+                              final doc = snap.data;
+                              final already = doc?.exists ?? false;
+                              final jamPulangSet =
+                                  doc?.data()?['jamPulang'] != null;
 
-                      final canMasuk = !already;
-                      final canPulang = already && !jamPulangSet;
+                              final canMasuk = !already;
+                              final canPulang = already && !jamPulangSet;
 
-                      return Wrap(
-                        spacing: 4,
-                        children: [
-                          IconButton(
-                            tooltip: 'Absen masuk',
-                            onPressed: canMasuk
-                                ? () => openAbsensiForm(
-                                    context, employee, AttendanceType.masuk)
-                                : null,
-                            icon: Icon(
-                              Icons.login,
-                              color: canMasuk ? Colors.blue : Colors.grey,
-                            ),
+                              return Wrap(
+                                spacing: 4,
+                                children: [
+                                  IconButton(
+                                    tooltip: 'Absen masuk',
+                                    onPressed: canMasuk
+                                        ? () => openAbsensiForm(
+                                            context,
+                                            employee,
+                                            AttendanceType.masuk,
+                                          )
+                                        : null,
+                                    icon: Icon(
+                                      Icons.login,
+                                      color: canMasuk
+                                          ? Colors.blue
+                                          : Colors.grey,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Absen pulang',
+                                    onPressed: canPulang
+                                        ? () => openAbsensiForm(
+                                            context,
+                                            employee,
+                                            AttendanceType.pulang,
+                                          )
+                                        : null,
+                                    icon: Icon(
+                                      Icons.logout,
+                                      color: canPulang
+                                          ? Colors.blue
+                                          : Colors.grey,
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
                           ),
-                          IconButton(
-                            tooltip: 'Absen pulang',
-                            onPressed: canPulang
-                                ? () => openAbsensiForm(
-                                    context, employee, AttendanceType.pulang)
-                                : null,
-                            icon: Icon(
-                              Icons.logout,
-                              color: canPulang ? Colors.blue : Colors.grey,
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              );
-            },
-          ))
-        ]);
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        );
       },
     );
   }
@@ -246,8 +274,9 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
   String get _todayKey => DateFormat('yyyy-MM-dd').format(DateTime.now());
 
   void _message(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _takePhoto() async {
@@ -303,7 +332,8 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
     } on TimeoutException {
       if (mounted) {
         _message(
-            'GPS belum mendapatkan lokasi. Coba di area terbuka lalu ulangi.');
+          'GPS belum mendapatkan lokasi. Coba di area terbuka lalu ulangi.',
+        );
       }
     } catch (_) {
       if (mounted) {
@@ -327,8 +357,9 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
     // Kompresi bertahap agar foto tetap terbaca dan upload lebih cepat.
     for (var resizeAttempt = 0; resizeAttempt < 6; resizeAttempt++) {
       for (var quality = 80; quality >= 20; quality -= 10) {
-        final bytes =
-            Uint8List.fromList(img.encodeJpg(photo, quality: quality));
+        final bytes = Uint8List.fromList(
+          img.encodeJpg(photo, quality: quality),
+        );
         if (bytes.lengthInBytes <= maxSize) return bytes;
       }
       photo = img.copyResize(photo, width: (photo.width * 0.75).round());
@@ -338,12 +369,13 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
   }
 
   Future<String> _uploadPhoto(String attendanceId) async {
-    final settingsDoc =
-        await FirebaseFirestore.instance.doc('settings/attendance').get();
+    final settingsDoc = await FirebaseFirestore.instance
+        .doc('settings/attendance')
+        .get();
     final settings = settingsDoc.data() ?? <String, dynamic>{};
 
-    final cloudName =
-        (settings['cloud_name'] as String? ?? /*'xcyf8oxc'*/ '').trim();
+    final cloudName = (settings['cloud_name'] as String? ?? /*'xcyf8oxc'*/ '')
+        .trim();
     final uploadPreset =
         (settings['cloudinary_upload_preset'] as String? ?? /*'Absensi-mbg'*/
                 '')
@@ -372,11 +404,7 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
     request.fields['public_id'] = _label;
 
     request.files.add(
-      http.MultipartFile.fromBytes(
-        'file',
-        bytes,
-        filename: '$_label.jpg',
-      ),
+      http.MultipartFile.fromBytes('file', bytes, filename: '$_label.jpg'),
     );
 
     final streamedResponse = await request.send().timeout(_networkTimeout);
@@ -424,8 +452,10 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
         return;
       }
 
-      final userDoc =
-          await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      final userDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .get();
       final udata = userDoc.data();
       if (udata == null) {
         _message('Profil pengguna tidak ditemukan. Silakan login ulang.');
@@ -438,12 +468,14 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
         final linkedId = (udata['karyawanId'] as String?)?.trim();
         if (linkedId == null) {
           _message(
-              'Akun Anda belum diaktifkan sebagai relawan/karyawan. Hubungi owner.');
+            'Akun Anda belum diaktifkan sebagai karyawan. Hubungi owner.',
+          );
           return;
         }
         if (linkedId != widget.employee.id) {
           _message(
-              'Akun Anda tidak terkait dengan data karyawan ini. Periksa tautan aktivasi atau hubungi owner.');
+            'Akun Anda tidak terkait dengan data karyawan ini. Periksa tautan aktivasi atau hubungi owner.',
+          );
           return;
         }
       } else if (role == 'owner' || role == 'staff') {
@@ -479,29 +511,35 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
       final employeeName = widget.employee.data()?['nama'] ?? 'Karyawan';
 
       if (_isMasuk) {
-        await ref.set({
-          'karyawanId': widget.employee.id,
-          'nama': employeeName,
-          'tanggalKey': _todayKey,
-          'tanggal': Timestamp.fromDate(DateTime(now.year, now.month, now.day)),
-          'jamMasuk': Timestamp.fromDate(now),
-          'jamPulang': null,
-          'fotoMasukUrl': photoUrl,
-          'lokasiMasuk': location,
-          'status': 'hadir',
-          'createdAt': FieldValue.serverTimestamp(),
-          'updatedAt': FieldValue.serverTimestamp(),
-        }).timeout(_networkTimeout);
+        await ref
+            .set({
+              'karyawanId': widget.employee.id,
+              'nama': employeeName,
+              'tanggalKey': _todayKey,
+              'tanggal': Timestamp.fromDate(
+                DateTime(now.year, now.month, now.day),
+              ),
+              'jamMasuk': Timestamp.fromDate(now),
+              'jamPulang': null,
+              'fotoMasukUrl': photoUrl,
+              'lokasiMasuk': location,
+              'status': 'hadir',
+              'createdAt': FieldValue.serverTimestamp(),
+              'updatedAt': FieldValue.serverTimestamp(),
+            })
+            .timeout(_networkTimeout);
       } else {
         // Rules require request.resource.data.karyawanId to match resource.data.karyawanId
         // Include `karyawanId` in the update so Firestore rules allow the write.
-        await ref.update({
-          'karyawanId': widget.employee.id,
-          'jamPulang': Timestamp.fromDate(now),
-          'fotoPulangUrl': photoUrl,
-          'lokasiPulang': location,
-          'updatedAt': FieldValue.serverTimestamp(),
-        }).timeout(_networkTimeout);
+        await ref
+            .update({
+              'karyawanId': widget.employee.id,
+              'jamPulang': Timestamp.fromDate(now),
+              'fotoPulangUrl': photoUrl,
+              'lokasiPulang': location,
+              'updatedAt': FieldValue.serverTimestamp(),
+            })
+            .timeout(_networkTimeout);
       }
 
       if (mounted) {
@@ -523,8 +561,10 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
       // ignore: avoid_print
       print('FirebaseException during attendance save: ${e.code} ${e.message}');
       if (mounted) {
-        _message(e.message ??
-            'Gagal menyimpan data absensi. Periksa koneksi dan Firestore.');
+        _message(
+          e.message ??
+              'Gagal menyimpan data absensi. Periksa koneksi dan Firestore.',
+        );
       }
     } on StateError catch (e) {
       if (mounted) {
@@ -554,8 +594,10 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Absen ${_label[0].toUpperCase()}${_label.substring(1)}',
-                style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              'Absen ${_label[0].toUpperCase()}${_label.substring(1)}',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
             const SizedBox(height: 4),
             Text(widget.employee.data()?['nama'] ?? '-'),
             const SizedBox(height: 20),
@@ -565,10 +607,13 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
                   ? const SizedBox(
                       height: 18,
                       width: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2))
-                  : Icon(_photo == null
-                      ? Icons.camera_alt_outlined
-                      : Icons.check_circle),
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(
+                      _photo == null
+                          ? Icons.camera_alt_outlined
+                          : Icons.check_circle,
+                    ),
               label: Text(_photo == null ? 'Ambil foto' : 'Foto siap diunggah'),
             ),
             if (_photoBytes != null) ...[
@@ -603,13 +648,18 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
                   ? const SizedBox(
                       height: 18,
                       width: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2))
-                  : Icon(_position == null
-                      ? Icons.my_location_outlined
-                      : Icons.check_circle),
-              label: Text(_position == null
-                  ? 'Ambil lokasi GPS'
-                  : '${_position!.latitude.toStringAsFixed(6)}, ${_position!.longitude.toStringAsFixed(6)}'),
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(
+                      _position == null
+                          ? Icons.my_location_outlined
+                          : Icons.check_circle,
+                    ),
+              label: Text(
+                _position == null
+                    ? 'Ambil lokasi GPS'
+                    : '${_position!.latitude.toStringAsFixed(6)}, ${_position!.longitude.toStringAsFixed(6)}',
+              ),
             ),
             if (_position != null) ...[
               const SizedBox(height: 10),
@@ -622,10 +672,7 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
                       '${_position!.latitude},${_position!.longitude}',
                     ),
                     initialCameraPosition: CameraPosition(
-                      target: LatLng(
-                        _position!.latitude,
-                        _position!.longitude,
-                      ),
+                      target: LatLng(_position!.latitude, _position!.longitude),
                       zoom: 16,
                     ),
                     markers: {
@@ -661,7 +708,8 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
                   ? const SizedBox(
                       height: 18,
                       width: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2))
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
                   : const Icon(Icons.send),
               label: Text(_saving ? 'Mengirim...' : 'Kirim absensi'),
             ),

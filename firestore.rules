@@ -22,12 +22,12 @@ service cloud.firestore {
         && userData().role == 'staff';
     }
 
-    // `relawan` is the legacy name of the self-service employee role. Keep
+    // `Karyawan` is the legacy name of the self-service employee role. Keep
     // it authorized so existing volunteer accounts can keep using attendance.
     function isSelfAttendanceUser() {
       return signedIn()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && (userData().role == 'karyawan' || userData().role == 'relawan');
+        && (userData().role == 'karyawan');
     }
 
     function ownsEmployee(id) {
@@ -46,7 +46,7 @@ service cloud.firestore {
         && (
           request.resource.data.role == 'owner' || request.resource.data.role == 'staff'
           || (
-            (request.resource.data.role == 'karyawan' || request.resource.data.role == 'relawan')
+            (request.resource.data.role == 'karyawan')
             && request.resource.data.karyawanId is string
             && exists(/databases/$(database)/documents/karyawan/$(request.resource.data.karyawanId))
             && (

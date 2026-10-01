@@ -1,7 +1,7 @@
 /// The supported application roles.
 ///
 /// Keep this separate from UI widgets so adding a role or changing its access
-/// only requires updating this policy file. `relawan` remains a legacy value
+/// only requires updating this policy file. `employee` remains a legacy value
 /// for employee accounts created by earlier versions of the application.
 enum AppRole { owner, staff, employee, unknown }
 
@@ -30,7 +30,6 @@ AppRole appRoleFromValue(String? value) {
     case 'staff':
       return AppRole.staff;
     case 'karyawan':
-    case 'relawan':
       return AppRole.employee;
     default:
       return AppRole.unknown;

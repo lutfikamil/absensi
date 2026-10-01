@@ -1,6 +1,6 @@
-# Absensi Relawan / Absensi Karyawan
+# Absensi Karyawan
 
-Aplikasi absensi berbasis Flutter dan Firebase untuk mengelola data karyawan, absensi harian, laporan, serta pengaturan usaha. Aplikasi ini mendukung beberapa role pengguna seperti owner, staff, dan karyawan/relawan, dengan fitur absensi yang terintegrasi dengan foto, lokasi GPS, dan laporan otomatis.
+Aplikasi absensi berbasis Flutter dan Firebase untuk mengelola data karyawan, absensi harian, laporan, serta pengaturan usaha. Aplikasi ini mendukung beberapa role pengguna seperti owner, staff, dan karyawan, dengan fitur absensi yang terintegrasi dengan foto, lokasi GPS, dan laporan otomatis.
 
 ## Fitur utama
 
@@ -41,7 +41,7 @@ Aplikasi absensi berbasis Flutter dan Firebase untuk mengelola data karyawan, ab
 - Role-based access
   - Owner: mengelola seluruh data dan pengaturan
   - Staff: melihat dashboard serta mengelola absensi dan laporan operasional
-  - Karyawan/relawan: melakukan absensi dan laporan tugas tertentu yang relevan dengan jabatan
+  - Karyawan: melakukan absensi dan laporan tugas tertentu yang relevan dengan jabatan
 
 Hak akses navigasi didefinisikan secara terpusat di `lib/access_roles.dart`.
 Saat menambah fitur baru, tambahkan izin dan tujuan navigasinya di sana agar
@@ -117,7 +117,7 @@ absensi/
 - Mengawasi absensi dan laporan
 - Mengakses dashboard dan laporan utama
 
-### Karyawan / Relawan
+### Karyawan
 - Melakukan absensi masuk dan pulang
 - Melihat absensi miliknya sendiri
 - Mengisi laporan yang relevan dengan tugasnya, seperti limbah atau paket makanan sesuai jabatan
@@ -201,8 +201,7 @@ firebase deploy --only firestore:rules,storage
 - `role`
 - `createdAt`
 
-Role absensi mandiri dapat bernilai `karyawan` (nilai untuk akun baru) atau
-`relawan` (nilai lama yang tetap didukung). Keduanya harus memiliki
+Role absensi mandiri dapat bernilai `karyawan` (nilai untuk akun baru)
 `karyawanId` yang menunjuk ke dokumen `karyawan` aktif miliknya.
 
 ### `karyawan/{id}`

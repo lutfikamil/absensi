@@ -204,7 +204,7 @@ class _RegisterEmployeePageState extends State<RegisterEmployeePage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Aktivasi akun relawan')),
+        appBar: AppBar(title: const Text('Aktivasi akun karyawan')),
         body: Center(
             child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 430),
@@ -217,7 +217,7 @@ class _RegisterEmployeePageState extends State<RegisterEmployeePage> {
               TextField(
                   controller: accessCode,
                   decoration:
-                      const InputDecoration(labelText: 'Kode akses relawan')),
+                      const InputDecoration(labelText: 'Kode akses karyawan')),
               const SizedBox(height: 12),
               TextField(
                   controller: email,
