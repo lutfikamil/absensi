@@ -106,6 +106,14 @@ class EmployeeHomeContent extends StatelessWidget {
             );
           }
 
+          final nama = (data?['nama'] ?? 'Karyawan').toString();
+          final divisi =
+              (data?['divisi'] ??
+                      data?['devisi'] ??
+                      data?['jabatan'] ??
+                      'Divisi')
+                  .toString();
+
           final permissions = HomePagePermissions.forRole(
             'karyawan',
             jabatan: data?['jabatan']?.toString(),
@@ -117,7 +125,7 @@ class EmployeeHomeContent extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             children: [
               Text(
-                'Halo, ${data?['nama'] ?? 'Karyawan'}',
+                'Halo, $nama • Devisi: $divisi',
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 8),

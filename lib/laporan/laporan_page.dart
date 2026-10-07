@@ -38,6 +38,13 @@ String _normalizeJabatan(dynamic value) {
   return match;
 }
 
+String _resolveHistoricalJabatan(Map<String, dynamic>? data) {
+  if (data == null) return '-';
+  return _normalizeJabatan(
+    data['jabatan'] ?? data['devisi'] ?? data['divisi'] ?? '-',
+  );
+}
+
 const List<String> globalLaporanHeaders = [
   'No',
   'Nama',
@@ -91,9 +98,7 @@ List<Map<String, dynamic>> _filterEmployees({
   final q = searchQuery.trim().toLowerCase();
   return employees.where((employee) {
     final nama = (employee['nama'] ?? '').toString().toLowerCase();
-    final jabatan = _normalizeJabatan(
-      employee['jabatan'] ?? employee['devisi'] ?? '',
-    ).toLowerCase();
+    final jabatan = _resolveHistoricalJabatan(employee).toLowerCase();
 
     final matchesQuery = q.isEmpty || nama.contains(q) || jabatan.contains(q);
     final matchesJabatan =
@@ -149,8 +154,10 @@ List<Map<String, dynamic>> _filterAttendance({
     final jabatan = _normalizeJabatan(
       item['jabatan'] ??
           item['devisi'] ??
+          item['divisi'] ??
           employee?['jabatan'] ??
           employee?['devisi'] ??
+          employee?['divisi'] ??
           '',
     ).toLowerCase();
 
@@ -218,12 +225,23 @@ Map<String, dynamic> buildLaporanReport({
     final employeeId = (employee['id'] ?? employee['karyawanId'] ?? '')
         .toString();
     final employeeName = (employee['nama'] ?? '-').toString();
-    final jabatan = _normalizeJabatan(
-      employee['jabatan'] ?? employee['devisi'] ?? '-',
-    );
     final records = employeeId.isNotEmpty
         ? attendanceByEmployee[employeeId] ?? const []
         : attendanceByEmployee[employeeName] ?? const [];
+
+    Map<String, dynamic>? latestRecord;
+    for (final record in records) {
+      final recordDate = (record['tanggal'] as Timestamp?)?.toDate();
+      final currentDate = (latestRecord?['tanggal'] as Timestamp?)?.toDate();
+      if (recordDate == null) continue;
+      if (latestRecord == null ||
+          currentDate == null ||
+          recordDate.isAfter(currentDate)) {
+        latestRecord = record;
+      }
+    }
+
+    final jabatan = _resolveHistoricalJabatan(latestRecord ?? employee);
 
     // Status hadir dan ganti sama-sama dihitung sebagai hadir.
     final hadir = records.where((item) {
@@ -279,7 +297,13 @@ Map<String, dynamic> buildLaporanReport({
     final employee = employeeId.isNotEmpty ? employeeIndex[employeeId] : null;
     final nama = (item['nama'] ?? employee?['nama'] ?? '-').toString();
     final jabatan = _normalizeJabatan(
-      employee?['jabatan'] ?? employee?['devisi'] ?? item['jabatan'] ?? '-',
+      item['jabatan'] ??
+          item['devisi'] ??
+          item['divisi'] ??
+          employee?['jabatan'] ??
+          employee?['devisi'] ??
+          employee?['divisi'] ??
+          '-',
     );
     final tanggal = (item['tanggal'] as Timestamp?)?.toDate();
     final jamMasuk = (item['jamMasuk'] as Timestamp?)?.toDate();

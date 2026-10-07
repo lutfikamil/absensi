@@ -177,7 +177,7 @@ class _RiwayatPageState extends State<RiwayatPage> {
                             ),
                             title: Text(d['nama'] ?? '-'),
                             subtitle: Text(
-                              'Masuk: ${formatTime(d['jamMasuk'])}  •  Pulang: ${formatTime(d['jamPulang'])}',
+                              '${d['jabatan'] ?? d['devisi'] ?? d['divisi'] ?? '-'}\nMasuk: ${formatTime(d['jamMasuk'])}  •  Pulang: ${formatTime(d['jamPulang'])}',
                             ),
                             trailing: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 120),

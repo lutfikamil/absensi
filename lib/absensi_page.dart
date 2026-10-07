@@ -508,13 +508,35 @@ class _AttendanceProofSheetState extends State<AttendanceProofSheet> {
         'recordedAt': Timestamp.fromDate(now),
       };
 
-      final employeeName = widget.employee.data()?['nama'] ?? 'Karyawan';
+      final employeeData = widget.employee.data() ?? <String, dynamic>{};
+      final employeeName = employeeData['nama'] ?? 'Karyawan';
+      final jabatanSnapshot =
+          (employeeData['jabatan'] ??
+                  employeeData['devisi'] ??
+                  employeeData['divisi'] ??
+                  '-')
+              .toString();
+      final devisiSnapshot =
+          (employeeData['devisi'] ??
+                  employeeData['divisi'] ??
+                  employeeData['jabatan'] ??
+                  '-')
+              .toString();
+      final divisiSnapshot =
+          (employeeData['divisi'] ??
+                  employeeData['devisi'] ??
+                  employeeData['jabatan'] ??
+                  '-')
+              .toString();
 
       if (_isMasuk) {
         await ref
             .set({
               'karyawanId': widget.employee.id,
               'nama': employeeName,
+              'jabatan': jabatanSnapshot,
+              'devisi': devisiSnapshot,
+              'divisi': divisiSnapshot,
               'tanggalKey': _todayKey,
               'tanggal': Timestamp.fromDate(
                 DateTime(now.year, now.month, now.day),

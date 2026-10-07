@@ -36,6 +36,13 @@ String _normalizeJabatan(dynamic value) {
   return match;
 }
 
+String _resolveHistoricalJabatan(Map<String, dynamic>? data) {
+  if (data == null) return '-';
+  return _normalizeJabatan(
+    data['jabatan'] ?? data['devisi'] ?? data['divisi'] ?? '-',
+  );
+}
+
 const List<String> globalLaporanHeaders = [
   'No',
   'Nama',
@@ -75,12 +82,11 @@ List<Map<String, dynamic>> _filterEmployees({
   final q = searchQuery.trim().toLowerCase();
   return employees.where((employee) {
     final nama = (employee['nama'] ?? '').toString().toLowerCase();
-    final jabatan = _normalizeJabatan(
-      employee['jabatan'] ?? employee['devisi'] ?? '',
-    ).toLowerCase();
+    final jabatan = _resolveHistoricalJabatan(employee).toLowerCase();
 
     final matchesQuery = q.isEmpty || nama.contains(q) || jabatan.contains(q);
-    final matchesJabatan = jabatanFilter == null ||
+    final matchesJabatan =
+        jabatanFilter == null ||
         jabatanFilter.isEmpty ||
         jabatanFilter == 'Semua' ||
         jabatan == jabatanFilter.toLowerCase();
@@ -132,13 +138,16 @@ List<Map<String, dynamic>> _filterAttendance({
     final jabatan = _normalizeJabatan(
       item['jabatan'] ??
           item['devisi'] ??
+          item['divisi'] ??
           employee?['jabatan'] ??
           employee?['devisi'] ??
+          employee?['divisi'] ??
           '',
     ).toLowerCase();
 
     final matchesQuery = q.isEmpty || nama.contains(q) || jabatan.contains(q);
-    final matchesJabatan = jabatanFilter == null ||
+    final matchesJabatan =
+        jabatanFilter == null ||
         jabatanFilter.isEmpty ||
         jabatanFilter == 'Semua' ||
         jabatan == jabatanFilter.toLowerCase();
@@ -188,7 +197,8 @@ Map<String, dynamic> buildLaporanReport({
   final globalRows = <List<dynamic>>[];
   final detailRows = <List<dynamic>>[];
   final detailIds = <String>[];
-  final sortedEmployees = [...filteredEmployees]..sort((a, b) {
+  final sortedEmployees = [...filteredEmployees]
+    ..sort((a, b) {
       final namaA = (a['nama'] ?? '').toString().toLowerCase();
       final namaB = (b['nama'] ?? '').toString().toLowerCase();
 
@@ -198,18 +208,28 @@ Map<String, dynamic> buildLaporanReport({
   for (var i = 0; i < sortedEmployees.length; i++) {
     final employee = sortedEmployees[i];
 
-    final employeeId =
-        (employee['id'] ?? employee['karyawanId'] ?? '').toString();
+    final employeeId = (employee['id'] ?? employee['karyawanId'] ?? '')
+        .toString();
 
     final employeeName = (employee['nama'] ?? '-').toString();
-
-    final jabatan = _normalizeJabatan(
-      employee['jabatan'] ?? employee['devisi'] ?? '-',
-    );
 
     final records = employeeId.isNotEmpty
         ? attendanceByEmployee[employeeId] ?? const []
         : attendanceByEmployee[employeeName] ?? const [];
+
+    Map<String, dynamic>? latestRecord;
+    for (final record in records) {
+      final recordDate = (record['tanggal'] as Timestamp?)?.toDate();
+      final currentDate = (latestRecord?['tanggal'] as Timestamp?)?.toDate();
+      if (recordDate == null) continue;
+      if (latestRecord == null ||
+          currentDate == null ||
+          recordDate.isAfter(currentDate)) {
+        latestRecord = record;
+      }
+    }
+
+    final jabatan = _resolveHistoricalJabatan(latestRecord ?? employee);
 
     // Status hadir dan ganti sama-sama dihitung sebagai hadir.
     final hadir = records.where((item) {
@@ -234,9 +254,9 @@ Map<String, dynamic> buildLaporanReport({
     final gaji = employee['gaji'] is num
         ? (employee['gaji'] as num).toDouble()
         : double.tryParse(
-              (employee['gaji'] ?? '0').toString().replaceAll(',', ''),
-            ) ??
-            0.0;
+                (employee['gaji'] ?? '0').toString().replaceAll(',', ''),
+              ) ??
+              0.0;
 
     // Gaji dihitung berdasarkan jumlah hadir + ganti.
     final totalGaji = hadir * gaji;
@@ -253,10 +273,13 @@ Map<String, dynamic> buildLaporanReport({
     ]);
   }
 
-  final sortedAttendance = [...filteredAttendance]..sort((a, b) {
-      final first = (a['tanggal'] as Timestamp?)?.toDate() ??
+  final sortedAttendance = [...filteredAttendance]
+    ..sort((a, b) {
+      final first =
+          (a['tanggal'] as Timestamp?)?.toDate() ??
           DateTime.fromMillisecondsSinceEpoch(0);
-      final second = (b['tanggal'] as Timestamp?)?.toDate() ??
+      final second =
+          (b['tanggal'] as Timestamp?)?.toDate() ??
           DateTime.fromMillisecondsSinceEpoch(0);
       return second.compareTo(first);
     });
@@ -270,7 +293,13 @@ Map<String, dynamic> buildLaporanReport({
     final employee = employeeId.isNotEmpty ? employeeIndex[employeeId] : null;
     final nama = (item['nama'] ?? employee?['nama'] ?? '-').toString();
     final jabatan = _normalizeJabatan(
-      employee?['jabatan'] ?? employee?['devisi'] ?? item['jabatan'] ?? '-',
+      item['jabatan'] ??
+          item['devisi'] ??
+          item['divisi'] ??
+          employee?['jabatan'] ??
+          employee?['devisi'] ??
+          employee?['divisi'] ??
+          '-',
     );
     final tanggal = (item['tanggal'] as Timestamp?)?.toDate();
     final jamMasuk = (item['jamMasuk'] as Timestamp?)?.toDate();
@@ -278,8 +307,8 @@ Map<String, dynamic> buildLaporanReport({
     final lokasiMap = (item['lokasiMasuk'] is Map)
         ? item['lokasiMasuk'] as Map<String, dynamic>
         : (item['lokasiPulang'] is Map)
-            ? item['lokasiPulang'] as Map<String, dynamic>
-            : <String, dynamic>{};
+        ? item['lokasiPulang'] as Map<String, dynamic>
+        : <String, dynamic>{};
     final latitude = lokasiMap['latitude'];
     final longitude = lokasiMap['longitude'];
     final lokasi = (latitude == null || longitude == null)
@@ -333,8 +362,10 @@ Future<String?> downloadLaporanExcel({
   required List<Map<String, dynamic>> employees,
   required List<Map<String, dynamic>> attendance,
 }) async {
-  final report =
-      buildLaporanReport(employees: employees, attendance: attendance);
+  final report = buildLaporanReport(
+    employees: employees,
+    attendance: attendance,
+  );
   final excelFile = excel.Excel.createExcel();
 
   final globalSheet = excelFile['Laporan Global'];

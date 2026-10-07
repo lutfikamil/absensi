@@ -420,22 +420,39 @@ class _KaryawanFormDialogState extends State<KaryawanFormDialog> {
   late final TextEditingController noHp;
   late final TextEditingController jabatan;
   late final TextEditingController gaji;
-  String? selectedJabatan;
+  late final List<String> customJabatanOptions;
   bool saving = false;
 
   @override
   void initState() {
     super.initState();
     final d = widget.doc?.data() ?? {};
-    final currentJabatan = (d['jabatan'] ?? '').toString();
+    final currentJabatan = (d['jabatan'] ?? d['devisi'] ?? '').toString();
+    customJabatanOptions = <String>[];
+    if (currentJabatan.trim().isNotEmpty &&
+        !daftarJabatan.contains(currentJabatan.trim())) {
+      customJabatanOptions.add(currentJabatan.trim());
+    }
+
     nama = TextEditingController(text: d['nama'] ?? '');
     email = TextEditingController(text: d['email'] ?? '');
     noHp = TextEditingController(text: d['noHp'] ?? '');
     jabatan = TextEditingController(text: currentJabatan);
-    selectedJabatan = daftarJabatan.contains(currentJabatan)
-        ? currentJabatan
-        : null;
     gaji = TextEditingController(text: '${d['gaji'] ?? ''}');
+  }
+
+  List<String> get _jabatanChoices =>
+      <String>{...daftarJabatan, ...customJabatanOptions}.toList();
+
+  void _rememberJabatanChoice(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return;
+    if (!daftarJabatan.contains(trimmed) &&
+        !customJabatanOptions.contains(trimmed)) {
+      setState(() {
+        customJabatanOptions.add(trimmed);
+      });
+    }
   }
 
   Future<void> save() async {
@@ -454,11 +471,18 @@ class _KaryawanFormDialogState extends State<KaryawanFormDialog> {
           widget.doc?.reference ??
           FirebaseFirestore.instance.collection('karyawan').doc();
 
+      final jabatanValue = jabatan.text.trim();
+      if (jabatanValue.isNotEmpty) {
+        _rememberJabatanChoice(jabatanValue);
+      }
+
       await ref.set({
         'nama': nama.text.trim(),
         'email': email.text.trim().toLowerCase(),
         'noHp': noHp.text.trim(),
-        'jabatan': jabatan.text.trim(),
+        'jabatan': jabatanValue,
+        'devisi': jabatanValue,
+        'divisi': jabatanValue,
         'gaji': double.tryParse(gaji.text.replaceAll(',', '.')) ?? 0,
         // A new employee only becomes active after they finish the activation
         // flow from the email link. Editing an existing employee preserves its
@@ -536,24 +560,30 @@ class _KaryawanFormDialogState extends State<KaryawanFormDialog> {
               keyboardType: TextInputType.phone,
               decoration: const InputDecoration(labelText: 'No. HP'),
             ),
-            DropdownButtonFormField<String>(
-              initialValue: selectedJabatan,
-              decoration: const InputDecoration(labelText: 'Jabatan'),
-              items: daftarJabatan
-                  .map(
-                    (item) => DropdownMenuItem<String>(
-                      value: item,
-                      child: Text(item),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (value) {
-                if (value == null) return;
-                setState(() {
-                  selectedJabatan = value;
-                  jabatan.text = value;
-                });
-              },
+            TextField(
+              controller: jabatan,
+              onChanged: _rememberJabatanChoice,
+              decoration: InputDecoration(
+                labelText: 'Jabatan / Divisi',
+                hintText: 'Ketik manual atau pilih default',
+                suffixIcon: PopupMenuButton<String>(
+                  icon: const Icon(Icons.arrow_drop_down),
+                  tooltip: 'Pilih jabatan default atau yang pernah dibuat',
+                  onSelected: (value) {
+                    setState(() {
+                      jabatan.text = value;
+                    });
+                  },
+                  itemBuilder: (context) => _jabatanChoices
+                      .map(
+                        (item) => PopupMenuItem<String>(
+                          value: item,
+                          child: Text(item),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ),
             ),
             TextField(
               controller: gaji,
