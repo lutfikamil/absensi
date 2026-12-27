@@ -268,3 +268,4 @@ hanya dapat dibaca oleh owner.
 Aplikasi ini dibuat untuk kebutuhan operasional absensi dan pengelolaan data karyawan di satu usaha/organisasi.
 
 ---
+# absensi-lagrosir
